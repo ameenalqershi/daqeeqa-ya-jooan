@@ -1,0 +1,15 @@
+name: Engineering task
+description: Linked Trello task
+body:
+  - type: input
+    id: trello
+    attributes:
+      label: Trello ID and URL
+    validations:
+      required: true
+  - type: textarea
+    id: scope
+    attributes:
+      label: Scope, dependencies and acceptance criteria
+    validations:
+      required: true
