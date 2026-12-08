@@ -71,6 +71,23 @@ internal static class DomainModel
             e.HasIndex(x => new { x.UserId, x.ExpiresAt });
         });
 
+        model.Entity<OtpChallenge>(e =>
+        {
+            e.ToTable("otp_challenges", "identity", t =>
+            {
+                t.HasCheckConstraint("ck_otp_attempts", "\"FailedAttempts\" BETWEEN 0 AND 5");
+                t.HasCheckConstraint("ck_otp_expiry", "\"ExpiresAt\" > \"CreatedAt\"");
+                t.HasCheckConstraint("ck_otp_audience", "\"Audience\" IN (1, 2, 3)");
+            });
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).ValueGeneratedNever();
+            e.Property(x => x.Version).IsRowVersion();
+            e.Property(x => x.Phone).HasMaxLength(13).IsRequired();
+            e.Property(x => x.CodeDigest).HasMaxLength(64).IsRequired();
+            e.HasIndex(x => new { x.Phone, x.Audience, x.CreatedAt });
+            e.HasIndex(x => x.ExpiresAt);
+        });
+
         model.Entity<CourierProfile>(e =>
         {
             e.ToTable("courier_profiles", "identity");
