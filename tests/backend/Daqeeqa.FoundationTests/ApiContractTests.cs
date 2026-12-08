@@ -1,4 +1,5 @@
 using System.Net;
+using System.Net.Http.Json;
 using System.Text.Json;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -31,7 +32,7 @@ public sealed class ApiContractTests
         using var spec = JsonDocument.Parse(await client.GetStringAsync("/openapi/v1.json"));
         var root = spec.RootElement;
         Assert.Equal("3.0.3", root.GetProperty("openapi").GetString());
-        var path = Assert.Single(root.GetProperty("paths").EnumerateObject());
+        var path = Assert.Single(root.GetProperty("paths").EnumerateObject(), x => x.Name == "/api/v1/system/info");
         Assert.Equal("/api/v1/system/info", path.Name);
         using var response = await client.GetAsync(path.Name);
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
@@ -55,5 +56,31 @@ public sealed class ApiContractTests
         Assert.Equal("http_404", payload.RootElement.GetProperty("code").GetString());
         Assert.False(string.IsNullOrWhiteSpace(payload.RootElement.GetProperty("traceId").GetString()));
         Assert.Equal(JsonValueKind.Object, payload.RootElement.GetProperty("errors").ValueKind);
+    }
+    [Fact]
+    public async Task AuthContractContainsAllSevenPostRoutesAndFailsClosedWithoutConfiguration()
+    {
+        await using var factory = new Factory();
+        using var client = factory.CreateClient();
+        using var spec = JsonDocument.Parse(await client.GetStringAsync("/openapi/v1.json"));
+        var paths = spec.RootElement.GetProperty("paths");
+        foreach (var suffix in new[] { "customer/otp/request", "customer/otp/verify", "customer/register",
+            "staff/login", "staff/mfa/verify", "refresh", "logout" })
+            Assert.True(paths.GetProperty("/api/v1/auth/" + suffix).TryGetProperty("post", out _));
+        using var response = await client.PostAsJsonAsync("/api/v1/auth/customer/otp/request", new { phone = "777123456" });
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, response.StatusCode);
+        Assert.True(response.Headers.CacheControl?.NoStore);
+        using var problem = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        Assert.Equal("otp_unavailable", problem.RootElement.GetProperty("code").GetString());
+    }
+
+    [Fact]
+    public async Task RegistrationRejectsUnexpectedRoleField()
+    {
+        await using var factory = new Factory();
+        using var client = factory.CreateClient();
+        using var response = await client.PostAsJsonAsync("/api/v1/auth/customer/register",
+            new { registrationToken = "synthetic", phone = "777123456", name = "Synthetic", role = "admin" });
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
     }
 }
