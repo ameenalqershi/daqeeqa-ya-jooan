@@ -1,0 +1,109 @@
+name: Quality gates
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  backend-evidence:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: backend/global.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Preserve migrations from PR base
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: node tooling/check-migration-history.mjs "$BASE_SHA"
+      - name: Collect NuGet audit and real test coverage
+        working-directory: backend
+        run: |
+          set -eu
+          mkdir -p "$RUNNER_TEMP/quality-results"
+          dotnet restore Daqeeqa.sln -p:NuGetAudit=true -p:NuGetAuditMode=all -p:TreatWarningsAsErrors=true
+          dotnet list Daqeeqa.sln package --vulnerable --include-transitive --format json > "$RUNNER_TEMP/quality-results/nuget-audit.json"
+          dotnet build Daqeeqa.sln -c Release --no-restore
+          dotnet test Daqeeqa.sln -c Release --no-build --logger trx --collect "XPlat Code Coverage" --settings ../tests/backend/coverage.runsettings --results-directory "$RUNNER_TEMP/quality-results"
+      - name: Enforce evidence
+        run: dotnet run --project tooling/QualityEvidence/QualityEvidence.csproj -- . "$RUNNER_TEMP/quality-results/nuget-audit.json" "$RUNNER_TEMP/quality-results" | tee -a "$GITHUB_STEP_SUMMARY"
+        shell: bash
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: backend-quality-evidence
+          path: ${{ runner.temp }}/quality-results/
+          if-no-files-found: error
+  mobile-inventory:
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.inventory.outputs.matrix }}
+      has_targets: ${{ steps.inventory.outputs.has_targets }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - id: inventory
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          if [ -n "$BASE_SHA" ] && git cat-file -e "$BASE_SHA^{commit}" 2>/dev/null; then
+            node tooling/mobile-inventory.mjs "$BASE_SHA"
+          else
+            node tooling/mobile-inventory.mjs
+          fi
+  flutter-targets:
+    needs: mobile-inventory
+    if: needs.mobile-inventory.outputs.has_targets == 'true'
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.mobile-inventory.outputs.matrix) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: ${{ matrix.dir }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+      - run: flutter pub get
+      - run: flutter analyze --fatal-infos
+      - run: flutter test
+      - if: matrix.kind == 'app'
+        run: flutter build apk --debug
+  foundation-quality:
+    needs: [backend-evidence, mobile-inventory, flutter-targets]
+    if: always()
+    runs-on: ubuntu-latest
+    env:
+      EVIDENCE: ${{ needs.backend-evidence.result }}
+      INVENTORY: ${{ needs.mobile-inventory.result }}
+      MOBILE: ${{ needs.flutter-targets.result }}
+      HAS_TARGETS: ${{ needs.mobile-inventory.outputs.has_targets }}
+    steps:
+      - run: |
+          set -eu
+          test "$EVIDENCE" = success
+          test "$INVENTORY" = success
+          if [ "$HAS_TARGETS" = true ]; then
+            test "$MOBILE" = success
+          elif [ "$HAS_TARGETS" = false ]; then
+            test "$MOBILE" = skipped
+            echo "Flutter qualification deferred: no scaffolded targets." >> "$GITHUB_STEP_SUMMARY"
+          else
+            exit 1
+          fi
