@@ -14,6 +14,10 @@ final class SystemInfo {
       apiVersion: json['apiVersion'] as String,
     );
   }
+  Map<String, dynamic> toJson() => {
+    'service': service,
+    'apiVersion': apiVersion,
+  };
 }
 
 
@@ -27,6 +31,10 @@ final class Money {
       currency: json['currency'] as String,
     );
   }
+  Map<String, dynamic> toJson() => {
+    'amountMinor': amountMinor,
+    'currency': currency,
+  };
 }
 
 
@@ -40,6 +48,10 @@ final class GeoPoint {
       longitude: (json['longitude'] as num).toDouble(),
     );
   }
+  Map<String, dynamic> toJson() => {
+    'latitude': latitude,
+    'longitude': longitude,
+  };
 }
 
 
@@ -53,6 +65,10 @@ final class CursorMetadata {
       hasMore: json['hasMore'] as bool,
     );
   }
+  Map<String, dynamic> toJson() => {
+    'nextCursor': nextCursor == null ? null : nextCursor!,
+    'hasMore': hasMore,
+  };
 }
 
 
@@ -78,6 +94,204 @@ final class ApiProblem {
       errors: (json['errors'] as Map<String, dynamic>).map((key, value) => MapEntry(key, (value as List<dynamic>).map((item) => item as String).toList())),
     );
   }
+  Map<String, dynamic> toJson() => {
+    'type': type == null ? null : type!,
+    'title': title,
+    'status': status,
+    'detail': detail == null ? null : detail!,
+    'instance': instance == null ? null : instance!,
+    'code': code,
+    'traceId': traceId,
+    'errors': errors.map((key, value) => MapEntry(key, value.map((item) => item).toList())),
+  };
+}
+
+
+final class CustomerOtpRequest {
+  final String phone;
+  const CustomerOtpRequest({required this.phone});
+  factory CustomerOtpRequest.fromJson(Map<String, dynamic> json) {
+    return CustomerOtpRequest(
+      phone: json['phone'] as String,
+    );
+  }
+  Map<String, dynamic> toJson() => {
+    'phone': phone,
+  };
+}
+
+
+final class StaffLoginRequest {
+  final String identifier;
+  final String password;
+  final String audience;
+  const StaffLoginRequest({required this.identifier, required this.password, required this.audience});
+  factory StaffLoginRequest.fromJson(Map<String, dynamic> json) {
+    if (!["courier","admin"].contains(json['audience'])) { throw FormatException('Invalid audience'); }
+    return StaffLoginRequest(
+      identifier: json['identifier'] as String,
+      password: json['password'] as String,
+      audience: json['audience'] as String,
+    );
+  }
+  Map<String, dynamic> toJson() => {
+    'identifier': identifier,
+    'password': password,
+    'audience': audience,
+  };
+}
+
+
+final class CustomerOtpVerifyRequest {
+  final String challengeId;
+  final String code;
+  const CustomerOtpVerifyRequest({required this.challengeId, required this.code});
+  factory CustomerOtpVerifyRequest.fromJson(Map<String, dynamic> json) {
+    return CustomerOtpVerifyRequest(
+      challengeId: json['challengeId'] as String,
+      code: json['code'] as String,
+    );
+  }
+  Map<String, dynamic> toJson() => {
+    'challengeId': challengeId,
+    'code': code,
+  };
+}
+
+
+final class StaffMfaVerifyRequest {
+  final String challengeId;
+  final String code;
+  final String audience;
+  const StaffMfaVerifyRequest({required this.challengeId, required this.code, required this.audience});
+  factory StaffMfaVerifyRequest.fromJson(Map<String, dynamic> json) {
+    if (!["courier","admin"].contains(json['audience'])) { throw FormatException('Invalid audience'); }
+    return StaffMfaVerifyRequest(
+      challengeId: json['challengeId'] as String,
+      code: json['code'] as String,
+      audience: json['audience'] as String,
+    );
+  }
+  Map<String, dynamic> toJson() => {
+    'challengeId': challengeId,
+    'code': code,
+    'audience': audience,
+  };
+}
+
+
+final class CustomerRegistrationRequest {
+  final String registrationToken;
+  final String phone;
+  final String name;
+  final String? email;
+  const CustomerRegistrationRequest({required this.registrationToken, required this.phone, required this.name, this.email});
+  factory CustomerRegistrationRequest.fromJson(Map<String, dynamic> json) {
+    return CustomerRegistrationRequest(
+      registrationToken: json['registrationToken'] as String,
+      phone: json['phone'] as String,
+      name: json['name'] as String,
+      email: json['email'] == null ? null : json['email'] as String,
+    );
+  }
+  Map<String, dynamic> toJson() => {
+    'registrationToken': registrationToken,
+    'phone': phone,
+    'name': name,
+    'email': email == null ? null : email!,
+  };
+}
+
+
+final class RefreshRequest {
+  final String refreshToken;
+  final String audience;
+  const RefreshRequest({required this.refreshToken, required this.audience});
+  factory RefreshRequest.fromJson(Map<String, dynamic> json) {
+    if (!["customer","courier","admin"].contains(json['audience'])) { throw FormatException('Invalid audience'); }
+    return RefreshRequest(
+      refreshToken: json['refreshToken'] as String,
+      audience: json['audience'] as String,
+    );
+  }
+  Map<String, dynamic> toJson() => {
+    'refreshToken': refreshToken,
+    'audience': audience,
+  };
+}
+
+
+final class SessionTokens {
+  final String accessToken;
+  final String refreshToken;
+  final String accessExpiresAt;
+  final String refreshExpiresAt;
+  const SessionTokens({required this.accessToken, required this.refreshToken, required this.accessExpiresAt, required this.refreshExpiresAt});
+  factory SessionTokens.fromJson(Map<String, dynamic> json) {
+    return SessionTokens(
+      accessToken: json['accessToken'] as String,
+      refreshToken: json['refreshToken'] as String,
+      accessExpiresAt: json['accessExpiresAt'] as String,
+      refreshExpiresAt: json['refreshExpiresAt'] as String,
+    );
+  }
+  Map<String, dynamic> toJson() => {
+    'accessToken': accessToken,
+    'refreshToken': refreshToken,
+    'accessExpiresAt': accessExpiresAt,
+    'refreshExpiresAt': refreshExpiresAt,
+  };
+}
+
+
+final class ChallengeResult {
+  final String challengeId;
+  final String expiresAt;
+  final int resendAfterSeconds;
+  const ChallengeResult({required this.challengeId, required this.expiresAt, required this.resendAfterSeconds});
+  factory ChallengeResult.fromJson(Map<String, dynamic> json) {
+    return ChallengeResult(
+      challengeId: json['challengeId'] as String,
+      expiresAt: json['expiresAt'] as String,
+      resendAfterSeconds: json['resendAfterSeconds'] as int,
+    );
+  }
+  Map<String, dynamic> toJson() => {
+    'challengeId': challengeId,
+    'expiresAt': expiresAt,
+    'resendAfterSeconds': resendAfterSeconds,
+  };
+}
+
+
+final class VerificationResult {
+  final SessionTokens? session;
+  final String? registrationToken;
+  const VerificationResult({this.session, this.registrationToken});
+  factory VerificationResult.fromJson(Map<String, dynamic> json) {
+    return VerificationResult(
+      session: json['session'] == null ? null : SessionTokens.fromJson(json['session'] as Map<String, dynamic>),
+      registrationToken: json['registrationToken'] == null ? null : json['registrationToken'] as String,
+    );
+  }
+  Map<String, dynamic> toJson() => {
+    'session': session == null ? null : session!.toJson(),
+    'registrationToken': registrationToken == null ? null : registrationToken!,
+  };
+}
+
+
+final class LogoutResponse {
+  final bool revoked;
+  const LogoutResponse({required this.revoked});
+  factory LogoutResponse.fromJson(Map<String, dynamic> json) {
+    return LogoutResponse(
+      revoked: json['revoked'] as bool,
+    );
+  }
+  Map<String, dynamic> toJson() => {
+    'revoked': revoked,
+  };
 }
 
 
@@ -89,13 +303,26 @@ final class ApiResponse {
 abstract interface class ApiTransport {
   Future<ApiResponse> get(Uri uri);
 }
-final class IoTransport implements ApiTransport {
+abstract interface class ApiPostTransport implements ApiTransport {
+  Future<ApiResponse> post(Uri uri, Map<String, dynamic> body);
+}
+final class IoTransport implements ApiPostTransport {
   final HttpClient _client;
   IoTransport(this._client);
   @override
   Future<ApiResponse> get(Uri uri) async {
     final request = await _client.getUrl(uri);
     request.headers.set(HttpHeaders.acceptHeader, 'application/json, application/problem+json');
+    final response = await request.close();
+    return ApiResponse(response.statusCode, await utf8.decoder.bind(response).join());
+  }
+  @override
+  Future<ApiResponse> post(Uri uri, Map<String, dynamic> body) async {
+    final request = await _client.postUrl(uri);
+    request.followRedirects = false;
+    request.headers.set(HttpHeaders.acceptHeader, 'application/json, application/problem+json');
+    request.headers.contentType = ContentType.json;
+    request.write(jsonEncode(body));
     final response = await request.close();
     return ApiResponse(response.statusCode, await utf8.decoder.bind(response).join());
   }
@@ -117,5 +344,82 @@ final class DaqeeqaApiClient {
       throw ApiException(response.statusCode, problem);
     }
     return SystemInfo.fromJson(jsonDecode(response.body) as Map<String, dynamic>);
+  }
+  Future<ChallengeResult> requestCustomerOtp(CustomerOtpRequest input) async {
+    final postTransport = transport;
+    if (postTransport is! ApiPostTransport) { throw StateError('Transport does not support POST'); }
+    final response = await postTransport.post(baseUri.resolve('/api/v1/auth/customer/otp/request'), input.toJson());
+    if (response.statusCode != 200) {
+      ApiProblem? problem;
+      try { problem = ApiProblem.fromJson(jsonDecode(response.body) as Map<String, dynamic>); } catch (_) { /* Non-contract gateway response. */ }
+      throw ApiException(response.statusCode, problem);
+    }
+    return ChallengeResult.fromJson(jsonDecode(response.body) as Map<String, dynamic>);
+  }
+  Future<VerificationResult> verifyCustomerOtp(CustomerOtpVerifyRequest input) async {
+    final postTransport = transport;
+    if (postTransport is! ApiPostTransport) { throw StateError('Transport does not support POST'); }
+    final response = await postTransport.post(baseUri.resolve('/api/v1/auth/customer/otp/verify'), input.toJson());
+    if (response.statusCode != 200) {
+      ApiProblem? problem;
+      try { problem = ApiProblem.fromJson(jsonDecode(response.body) as Map<String, dynamic>); } catch (_) { /* Non-contract gateway response. */ }
+      throw ApiException(response.statusCode, problem);
+    }
+    return VerificationResult.fromJson(jsonDecode(response.body) as Map<String, dynamic>);
+  }
+  Future<SessionTokens> registerCustomer(CustomerRegistrationRequest input) async {
+    final postTransport = transport;
+    if (postTransport is! ApiPostTransport) { throw StateError('Transport does not support POST'); }
+    final response = await postTransport.post(baseUri.resolve('/api/v1/auth/customer/register'), input.toJson());
+    if (response.statusCode != 200) {
+      ApiProblem? problem;
+      try { problem = ApiProblem.fromJson(jsonDecode(response.body) as Map<String, dynamic>); } catch (_) { /* Non-contract gateway response. */ }
+      throw ApiException(response.statusCode, problem);
+    }
+    return SessionTokens.fromJson(jsonDecode(response.body) as Map<String, dynamic>);
+  }
+  Future<ChallengeResult> loginStaff(StaffLoginRequest input) async {
+    final postTransport = transport;
+    if (postTransport is! ApiPostTransport) { throw StateError('Transport does not support POST'); }
+    final response = await postTransport.post(baseUri.resolve('/api/v1/auth/staff/login'), input.toJson());
+    if (response.statusCode != 200) {
+      ApiProblem? problem;
+      try { problem = ApiProblem.fromJson(jsonDecode(response.body) as Map<String, dynamic>); } catch (_) { /* Non-contract gateway response. */ }
+      throw ApiException(response.statusCode, problem);
+    }
+    return ChallengeResult.fromJson(jsonDecode(response.body) as Map<String, dynamic>);
+  }
+  Future<VerificationResult> verifyStaffMfa(StaffMfaVerifyRequest input) async {
+    final postTransport = transport;
+    if (postTransport is! ApiPostTransport) { throw StateError('Transport does not support POST'); }
+    final response = await postTransport.post(baseUri.resolve('/api/v1/auth/staff/mfa/verify'), input.toJson());
+    if (response.statusCode != 200) {
+      ApiProblem? problem;
+      try { problem = ApiProblem.fromJson(jsonDecode(response.body) as Map<String, dynamic>); } catch (_) { /* Non-contract gateway response. */ }
+      throw ApiException(response.statusCode, problem);
+    }
+    return VerificationResult.fromJson(jsonDecode(response.body) as Map<String, dynamic>);
+  }
+  Future<SessionTokens> refreshSession(RefreshRequest input) async {
+    final postTransport = transport;
+    if (postTransport is! ApiPostTransport) { throw StateError('Transport does not support POST'); }
+    final response = await postTransport.post(baseUri.resolve('/api/v1/auth/refresh'), input.toJson());
+    if (response.statusCode != 200) {
+      ApiProblem? problem;
+      try { problem = ApiProblem.fromJson(jsonDecode(response.body) as Map<String, dynamic>); } catch (_) { /* Non-contract gateway response. */ }
+      throw ApiException(response.statusCode, problem);
+    }
+    return SessionTokens.fromJson(jsonDecode(response.body) as Map<String, dynamic>);
+  }
+  Future<LogoutResponse> logoutSession(RefreshRequest input) async {
+    final postTransport = transport;
+    if (postTransport is! ApiPostTransport) { throw StateError('Transport does not support POST'); }
+    final response = await postTransport.post(baseUri.resolve('/api/v1/auth/logout'), input.toJson());
+    if (response.statusCode != 200) {
+      ApiProblem? problem;
+      try { problem = ApiProblem.fromJson(jsonDecode(response.body) as Map<String, dynamic>); } catch (_) { /* Non-contract gateway response. */ }
+      throw ApiException(response.statusCode, problem);
+    }
+    return LogoutResponse.fromJson(jsonDecode(response.body) as Map<String, dynamic>);
   }
 }
