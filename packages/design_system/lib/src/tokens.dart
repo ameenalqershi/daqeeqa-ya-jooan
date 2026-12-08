@@ -26,7 +26,7 @@ ThemeData daqTheme() {
       .copyWith(primary: DaqColors.primaryDark, onPrimary: DaqColors.surface,
           surface: DaqColors.surface, onSurface: DaqColors.ink, outline: DaqColors.muted);
   return ThemeData(useMaterial3: true, colorScheme: scheme,
-    fontFamily: 'Cairo', scaffoldBackgroundColor: DaqColors.background,
+    fontFamily: 'packages/daqeeqa_design_system/Cairo', scaffoldBackgroundColor: DaqColors.background,
     filledButtonTheme: FilledButtonThemeData(style: FilledButton.styleFrom(
       minimumSize: const Size(48, 48), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(DaqRadius.control)))),
     inputDecorationTheme: InputDecorationTheme(filled: true, fillColor: DaqColors.surface,

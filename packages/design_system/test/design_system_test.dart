@@ -45,7 +45,6 @@ void main() {
   });
   testWidgets('marker labels accessible and variants paint', (tester) async {
     final semantics = tester.ensureSemantics();
-    addTearDown(semantics.dispose);
     await tester.pumpWidget(host(const Row(mainAxisAlignment:MainAxisAlignment.center, children:[
       DaqMapMarker(kind:DaqMarkerKind.courier,label:'الموصل'),
       DaqMapMarker(kind:DaqMarkerKind.destination,label:'الوجهة'),
@@ -54,6 +53,7 @@ void main() {
     expect(find.bySemanticsLabel('الموصل'), findsOneWidget);
     expect(find.bySemanticsLabel('الوجهة'), findsOneWidget);
     expect(find.bySemanticsLabel('المطعم'), findsOneWidget);
+    semantics.dispose();
     expect(tester.takeException(), isNull);
   });
   testWidgets('field forwards text and error', (tester) async {

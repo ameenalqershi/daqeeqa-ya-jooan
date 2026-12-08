@@ -80,6 +80,7 @@ jobs:
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
+          flutter-version: '3.44.0'
       - run: flutter pub get
       - run: flutter analyze --fatal-infos
       - run: flutter test
@@ -88,6 +89,20 @@ jobs:
         with:
           name: design-system-preview
           path: packages/design_system/build/visual-evidence/catalog.png
+          if-no-files-found: error
+      - name: Build and test internal Widgetbook
+        if: matrix.name == 'design_system'
+        working-directory: packages/design_system/example
+        run: |
+          flutter pub get
+          flutter analyze --fatal-infos
+          flutter test
+          flutter build web --no-wasm-dry-run
+      - uses: actions/upload-artifact@v4
+        if: matrix.name == 'design_system' && success()
+        with:
+          name: design-system-widgetbook
+          path: packages/design_system/example/build/web/
           if-no-files-found: error
       - if: matrix.kind == 'app'
         run: flutter build apk --debug
