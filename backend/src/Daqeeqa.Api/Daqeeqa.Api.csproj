@@ -3,5 +3,6 @@
     <ProjectReference Include="../Daqeeqa.Application/Daqeeqa.Application.csproj" />
     <ProjectReference Include="../Daqeeqa.Infrastructure/Daqeeqa.Infrastructure.csproj" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.14" PrivateAssets="all" />
+    <EmbeddedResource Include="../../../contracts/openapi/v1.json" LogicalName="Daqeeqa.OpenApi.V1" />
   </ItemGroup>
 </Project>
