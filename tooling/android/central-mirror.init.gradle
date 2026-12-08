@@ -1,4 +1,4 @@
-// Google-hosted Maven Central mirror, including Flutter's included Gradle build.
+// Add an HTTPS Maven Central mirror at settings level without overriding repository policy.
 gradle.beforeSettings { settings ->
     settings.pluginManagement.repositories {
         maven { url = uri('https://maven-central.storage-download.googleapis.com/maven2') }
@@ -6,12 +6,18 @@ gradle.beforeSettings { settings ->
         gradlePluginPortal()
         mavenCentral()
     }
-}
-gradle.beforeProject { project ->
-    project.buildscript.repositories {
+    settings.dependencyResolutionManagement.repositories {
         maven { url = uri('https://maven-central.storage-download.googleapis.com/maven2') }
     }
-    project.repositories {
-        maven { url = uri('https://maven-central.storage-download.googleapis.com/maven2') }
+}
+// Projects using PREFER_PROJECT may declare their own repositories.
+// Do not add project repositories when settings forbid them.
+gradle.settingsEvaluated { settings ->
+    if (settings.dependencyResolutionManagement.repositoriesMode.get().name() == 'PREFER_PROJECT') {
+        gradle.beforeProject { project ->
+            project.repositories {
+                maven { url = uri('https://maven-central.storage-download.googleapis.com/maven2') }
+            }
+        }
     }
 }
