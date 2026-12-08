@@ -1,2 +1,2 @@
-# Shared Dart generated client
-FND-05; generated from reviewed contracts/openapi. Do not hand-edit generated types or duplicate API models in apps. Not generated yet.
+# Shared Dart API client
+Generated from contracts/openapi/v1.json by node tooling/generate-dart-client.mjs. Use package:daqeeqa_api_client/daqeeqa_api_client.dart. Inject a transport; IoTransport is provided for native Flutter Android/iOS. Do not duplicate wire DTOs. The current only implemented v1 operation is getSystemInfo. No auth/retry/idempotency behavior is implied. Tests use synthetic transports and three consumer probes; Flutter apps remain unimplemented.

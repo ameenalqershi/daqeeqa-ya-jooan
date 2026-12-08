@@ -1,0 +1,43 @@
+name: Contract CI
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  dart-contract:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Regenerate and verify committed client
+        run: |
+          node tooling/generate-dart-client.mjs
+          git diff --exit-code -- packages/api_client/lib
+          node tooling/check-contract-compat.mjs contracts/openapi/v1.json contracts/openapi/v1.json
+          node tooling/test-contract-gate.mjs
+      - name: Reject breaking changes against PR base
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          set -eu
+          if git cat-file -e "$BASE_SHA:contracts/openapi/v1.json" 2>/dev/null; then
+            git show "$BASE_SHA:contracts/openapi/v1.json" > "$RUNNER_TEMP/base-contract.json"
+            node tooling/check-contract-compat.mjs "$RUNNER_TEMP/base-contract.json" contracts/openapi/v1.json
+          else
+            echo "Initial v1 contract; no prior contract to compare."
+          fi
+      - uses: dart-lang/setup-dart@v1
+        with:
+          sdk: stable
+      - name: Compile and exercise shared consumer contract
+        working-directory: packages/api_client
+        run: |
+          dart pub get
+          dart analyze --fatal-infos
+          dart run tool/verify.dart
+          dart compile exe tool/verify.dart -o "$RUNNER_TEMP/contract-probe"
+          "$RUNNER_TEMP/contract-probe"
