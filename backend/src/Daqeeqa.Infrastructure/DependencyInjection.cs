@@ -1,3 +1,5 @@
+using Daqeeqa.Application.Identity;
+using Daqeeqa.Infrastructure.Identity;
 using Daqeeqa.Application.Time;
 using Daqeeqa.Infrastructure.Time;
 using Daqeeqa.Infrastructure.Persistence;
@@ -13,6 +15,14 @@ public static class DependencyInjection
         services.AddSingleton(TimeProvider.System);
         services.AddSingleton<IClock, SystemClock>();
         services.AddDbContext<DaqeeqaDbContext>(options => options.UseNpgsql(connection));
+        services.AddScoped<ISessionService, PostgresSessionService>();
+        services.AddSingleton<IOtpCodeProtector>(_ => new HmacOtpCodeProtector(AuthConfiguration.GetOtpKey(configuration)
+            ?? throw new InvalidOperationException("OTP key is not configured.")));
+        services.AddScoped<IOtpChallengeStore, PostgresOtpChallengeStore>();
+        services.AddHttpClient<IOtpDelivery, HttpOtpDelivery>(c => c.Timeout = TimeSpan.FromSeconds(10))
+            .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
+        services.AddScoped<IStaffLoginThrottle, PostgresStaffLoginThrottle>();
+        services.AddScoped<IAuthenticationFlow, PostgresAuthenticationFlow>();
         return services;
     }
 }

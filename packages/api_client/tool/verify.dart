@@ -1,9 +1,12 @@
 import 'package:daqeeqa_api_client/daqeeqa_api_client.dart';
-class FakeTransport implements ApiTransport {
+class FakeTransport implements ApiPostTransport {
   Uri? last;
+  Map<String,dynamic>? body;
   ApiResponse response = const ApiResponse(200, '{"service":"daqeeqa","apiVersion":"v1"}');
   @override
   Future<ApiResponse> get(Uri uri) async { last = uri; return response; }
+  @override
+  Future<ApiResponse> post(Uri uri, Map<String,dynamic> input) async { last = uri; body = input; return response; }
 }
 void check(bool ok) { if (!ok) throw StateError('Contract probe failed'); }
 Future<void> main() async {
@@ -16,6 +19,12 @@ Future<void> main() async {
     transport.response = const ApiResponse(404, '{"title":"Not Found","status":404,"code":"http_404","traceId":"synthetic","errors":{"field":["required"]}}');
     try { await api.getSystemInfo(); throw StateError('Expected API error'); }
     on ApiException catch (e) { check(e.statusCode == 404 && e.problem?.errors['field']?.single == 'required'); }
+    transport.response = const ApiResponse(200, '{"challengeId":"synthetic","expiresAt":"2026-12-09T00:00:00Z","resendAfterSeconds":60}');
+    final challenge = await api.requestCustomerOtp(const CustomerOtpRequest(phone:'777123456'));
+    check(challenge.resendAfterSeconds == 60);
+    check(transport.last!.path == '/api/v1/auth/customer/otp/request');
+    check(transport.body!['phone'] == '777123456');
+    check(VerificationResult.fromJson({'registrationToken':'synthetic'}).session == null);
     print('$consumer consumer probe passed');
   }
   check(Money.fromJson({'amountMinor': 9000000000, 'currency':'YER'}).amountMinor == 9000000000);
