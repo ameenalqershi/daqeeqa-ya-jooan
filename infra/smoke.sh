@@ -21,12 +21,15 @@ wait_status() {
 wait_status health/live 200
 wait_status health/ready 200
 "${compose[@]}" exec -T api id -u | grep -Ev '^0$'
+"${compose[@]}" exec -T db sh -ec 'psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"' < infra/relational-smoke.sql
+"${compose[@]}" exec -T db sh -ec 'psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"' < infra/concurrency-smoke.sql
+bash infra/upgrade-smoke.sh
 "${compose[@]}" exec -T db sh -ec 'psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "CREATE TABLE restore_probe (id integer PRIMARY KEY); INSERT INTO restore_probe VALUES (42);"'
 "${compose[@]}" exec -T db sh -ec 'pg_dump -Fc -U "$POSTGRES_USER" "$POSTGRES_DB"' > "$RUNNER_TEMP/daqeeqa.dump"
 "${compose[@]}" exec -T db sh -ec 'createdb -U "$POSTGRES_USER" daqeeqa_restore_probe'
 "${compose[@]}" exec -T db sh -ec 'pg_restore --exit-on-error -U "$POSTGRES_USER" -d daqeeqa_restore_probe' < "$RUNNER_TEMP/daqeeqa.dump"
 "${compose[@]}" exec -T db sh -ec 'psql -At -U "$POSTGRES_USER" -d daqeeqa_restore_probe -c "SELECT id FROM restore_probe"' | grep -Fx 42
-"${compose[@]}" exec -T db sh -ec 'psql -At -U "$POSTGRES_USER" -d daqeeqa_restore_probe -c "SELECT count(*) FROM \"__EFMigrationsHistory\""' | grep -Fx 1
+"${compose[@]}" exec -T db sh -ec 'psql -At -U "$POSTGRES_USER" -d daqeeqa_restore_probe -c "SELECT count(*) FROM \"__EFMigrationsHistory\""' | grep -Fx 2
 "${compose[@]}" stop db
 wait_status health/live 200
 wait_status health/ready 503

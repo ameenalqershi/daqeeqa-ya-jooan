@@ -10,6 +10,25 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: backend/global.json
+      - name: Generate baseline and upgrade SQL; verify model snapshot
+        working-directory: backend
+        env:
+          ASPNETCORE_ENVIRONMENT: Development
+          Database__Host: localhost
+          Database__Name: synthetic
+          Database__User: synthetic
+          Database__Password: design-only
+        run: |
+          set -eu
+          dotnet tool restore
+          dotnet build src/Daqeeqa.Api -c Release
+          args=(--project src/Daqeeqa.Infrastructure --startup-project src/Daqeeqa.Api --configuration Release --no-build)
+          dotnet ef migrations has-pending-model-changes "${args[@]}"
+          dotnet ef migrations script 0 FoundationBaseline "${args[@]}" --output "$RUNNER_TEMP/daqeeqa-baseline.sql"
+          dotnet ef migrations script FoundationBaseline RelationalFoundation "${args[@]}" --output "$RUNNER_TEMP/daqeeqa-upgrade.sql"
       - name: Create disposable development credentials
         run: |
           set -eu
@@ -18,7 +37,7 @@ jobs:
           umask 077
           printf 'POSTGRES_DB=daqeeqa\nPOSTGRES_USER=daqeeqa_dev\nPOSTGRES_PASSWORD=%s\nAPI_PORT=5080\n' "$password" > .env
           git check-ignore .env
-      - name: Compose smoke and restore
+      - name: Compose smoke, restore and migration upgrade
         env:
           COMPOSE_PROJECT_NAME: daqeeqa-ci
         run: bash infra/smoke.sh

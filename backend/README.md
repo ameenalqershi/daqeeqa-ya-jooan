@@ -1,2 +1,2 @@
 # Backend
-Daqeeqa.sln — Domain, Application, Infrastructure, Api and backend tests. FND-03 provides EF Core/Npgsql, a baseline migration, configuration validation and liveness/readiness. Business entities and routes remain FND-04/05 and BE tasks. For local execution use [infra](../infra/README.md).
+Daqeeqa.sln — Domain, Application, Infrastructure, Api and backend tests. FND-03 provides EF Core/Npgsql, migration command and health checks. FND-04 adds the 34-table relational foundation and separate migration. See [ERD](../docs/erd.md). Business operations, authorization and API contracts are still subsequent tasks; status strings are not a finalized state machine. For local execution use [infra](../infra/README.md).
