@@ -1,0 +1,37 @@
+name: Backend Compose
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Create disposable development credentials
+        run: |
+          set -eu
+          password=$(openssl rand -hex 32)
+          echo "::add-mask::$password"
+          umask 077
+          printf 'POSTGRES_DB=daqeeqa\nPOSTGRES_USER=daqeeqa_dev\nPOSTGRES_PASSWORD=%s\nAPI_PORT=5080\n' "$password" > .env
+          git check-ignore .env
+      - name: Compose smoke and restore
+        env:
+          COMPOSE_PROJECT_NAME: daqeeqa-ci
+        run: bash infra/smoke.sh
+      - name: Verify no tracked dotenv secrets
+        run: |
+          set -eu
+          if git ls-files | grep -E '(^|/)\.env(\.|$)' | grep -vE '\.example$'; then exit 1; fi
+          git diff --exit-code
+  secret-scan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Scan committed history
+        run: docker run --rm -v "$PWD:/repo:ro" zricethezav/gitleaks:v8.24.3 git /repo --redact --no-banner

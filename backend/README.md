@@ -1,2 +1,2 @@
 # Backend
-Daqeeqa.sln — Domain, Application, Infrastructure, Api، واختبارات backend. Health endpoint فقط في هذا التأسيس. EF Core/PostgreSQL وmigrations وOpenAPI business endpoints في FND-03/04/05. راجع docs/architecture.md.
+Daqeeqa.sln — Domain, Application, Infrastructure, Api and backend tests. FND-03 provides EF Core/Npgsql, a baseline migration, configuration validation and liveness/readiness. Business entities and routes remain FND-04/05 and BE tasks. For local execution use [infra](../infra/README.md).

@@ -11,7 +11,6 @@ cd backend
 dotnet restore Daqeeqa.sln
 dotnet build Daqeeqa.sln --no-restore
 dotnet test Daqeeqa.sln --no-build
-dotnet run --project src/Daqeeqa.Api -- --urls http://127.0.0.1:5080
-# GET http://127.0.0.1:5080/health/live
 ```
+لتشغيل API وقاعدة البيانات راجع [بيئة Docker](infra/README.md).
 حقوق المشروع محفوظة للمالك؛ لا رخصة مفتوحة دون موافقته.
