@@ -83,6 +83,12 @@ jobs:
       - run: flutter pub get
       - run: flutter analyze --fatal-infos
       - run: flutter test
+      - uses: actions/upload-artifact@v4
+        if: matrix.name == 'design_system' && success()
+        with:
+          name: design-system-preview
+          path: packages/design_system/build/visual-evidence/catalog.png
+          if-no-files-found: error
       - if: matrix.kind == 'app'
         run: flutter build apk --debug
   foundation-quality:
