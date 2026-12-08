@@ -65,6 +65,7 @@ jobs:
     if: needs.mobile-inventory.outputs.has_targets == 'true'
     strategy:
       fail-fast: false
+      max-parallel: 2
       matrix: ${{ fromJSON(needs.mobile-inventory.outputs.matrix) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
@@ -104,8 +105,25 @@ jobs:
           name: design-system-widgetbook
           path: packages/design_system/example/build/web/
           if-no-files-found: error
-      - if: matrix.kind == 'app'
-        run: flutter build apk --debug
+      - name: Configure Gradle dependency cache
+        if: matrix.kind == 'app'
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-read-only: ${{ github.ref != 'refs/heads/main' }}
+      - name: Configure Maven Central mirror
+        if: matrix.kind == 'app'
+        run: |
+          mkdir -p "$HOME/.gradle/init.d"
+          cp "$GITHUB_WORKSPACE/tooling/android/central-mirror.init.gradle" "$HOME/.gradle/init.d/daqeeqa-central.gradle"
+      - name: Build Android debug APK
+        if: matrix.kind == 'app'
+        run: bash "$GITHUB_WORKSPACE/tooling/android/build-debug.sh"
+      - uses: actions/upload-artifact@v4
+        if: matrix.kind == 'app' && success()
+        with:
+          name: ${{ matrix.name }}-debug-apk
+          path: ${{ matrix.dir }}/build/app/outputs/flutter-apk/app-debug.apk
+          if-no-files-found: error
   foundation-quality:
     needs: [backend-evidence, mobile-inventory, flutter-targets]
     if: always()

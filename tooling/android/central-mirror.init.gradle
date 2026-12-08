@@ -1,0 +1,17 @@
+// Google-hosted Maven Central mirror, including Flutter's included Gradle build.
+gradle.beforeSettings { settings ->
+    settings.pluginManagement.repositories {
+        maven { url = uri('https://maven-central.storage-download.googleapis.com/maven2') }
+        google()
+        gradlePluginPortal()
+        mavenCentral()
+    }
+}
+gradle.beforeProject { project ->
+    project.buildscript.repositories {
+        maven { url = uri('https://maven-central.storage-download.googleapis.com/maven2') }
+    }
+    project.repositories {
+        maven { url = uri('https://maven-central.storage-download.googleapis.com/maven2') }
+    }
+}
