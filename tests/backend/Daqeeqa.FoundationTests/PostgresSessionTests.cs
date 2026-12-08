@@ -7,6 +7,7 @@ using Microsoft.EntityFrameworkCore;
 namespace Daqeeqa.FoundationTests;
 
 [Trait("Category","PostgresOtp")]
+[Collection("PostgreSQL authentication database")]
 public sealed class PostgresSessionTests
 {
     private sealed class Clock : IClock { public DateTimeOffset UtcNow { get; set; } = DateTimeOffset.UtcNow; }
