@@ -1,0 +1,85 @@
+using System.Net;
+using System.Net.Http.Json;
+using Daqeeqa.Application.Identity;
+using Daqeeqa.Domain.Identity;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+
+namespace Daqeeqa.FoundationTests;
+
+public sealed class ProfileApiTests
+{
+    private static readonly Guid Owner = Guid.NewGuid();
+    private sealed class Sessions : ISessionService
+    {
+        public Task<SessionPrincipal?> AuthenticateAsync(string accessToken,AuthAudience audience,CancellationToken ct)
+            => Task.FromResult<SessionPrincipal?>(accessToken == "customer-test" && audience == AuthAudience.Customer
+                || accessToken == "courier-test" && audience == AuthAudience.Courier
+                ? new(Owner,audience) : null);
+        public Task<SessionTokens?> IssueForVerifiedUserAsync(Guid userId,AuthAudience audience,CancellationToken ct) => throw new NotSupportedException();
+        public Task<SessionTokens?> RefreshAsync(string refreshToken,AuthAudience audience,CancellationToken ct) => throw new NotSupportedException();
+        public Task RevokeAsync(string refreshToken,AuthAudience audience,CancellationToken ct) => throw new NotSupportedException();
+    }
+    private sealed class Profiles : IProfileService
+    {
+        public Task<OwnProfile?> GetAsync(SessionPrincipal principal,CancellationToken ct)
+            => Task.FromResult<OwnProfile?>(new(principal.UserId,"Synthetic","+967777123456",null,
+                AudiencePolicy.RoleCode(principal.Audience),"v1"));
+        public Task<ProfileUpdateResult> UpdateAsync(SessionPrincipal principal,string? name,string? email,string version,string correlationId,CancellationToken ct)
+            => Task.FromResult(version != "v1" ? new ProfileUpdateResult(ProfileOutcome.Conflict)
+                : new ProfileUpdateResult(ProfileOutcome.Updated,new(principal.UserId,name!,"+967777123456",email,"customer","v2")));
+    }
+    private sealed class Factory : WebApplicationFactory<Program>
+    {
+        protected override IHost CreateHost(IHostBuilder builder)
+        {
+            builder.UseEnvironment("Development");
+            builder.ConfigureHostConfiguration(config => config.AddInMemoryCollection(new Dictionary<string,string?>
+            {
+                ["Database:Host"]="localhost",["Database:Name"]="synthetic",["Database:User"]="synthetic",["Database:Password"]="test-only"
+            }));
+            return base.CreateHost(builder);
+        }
+        protected override void ConfigureWebHost(IWebHostBuilder builder)
+        {
+            builder.ConfigureServices(s => { s.AddSingleton<ISessionService,Sessions>(); s.AddSingleton<IProfileService,Profiles>(); });
+        }
+    }
+
+    [Fact]
+    public async Task AnonymousProfileReadAndWriteAreDenied()
+    {
+        await using var factory = new Factory();
+        using var client = factory.CreateClient();
+        Assert.Equal(HttpStatusCode.Unauthorized,(await client.GetAsync("/api/v1/me")).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized,(await client.PatchAsJsonAsync("/api/v1/me",new {name="Synthetic",email=(string?)null})).StatusCode);
+    }
+
+    [Fact]
+    public async Task OwnProfileUsesSessionIdentityAndRejectsExtraneousIdentityFields()
+    {
+        await using var factory = new Factory();
+        using var client = factory.CreateClient();
+        client.DefaultRequestHeaders.Authorization = new("Bearer","customer-test");
+        using var read = await client.GetAsync("/api/v1/me");
+        Assert.Equal(HttpStatusCode.OK,read.StatusCode);
+        Assert.Equal(Owner,(await read.Content.ReadFromJsonAsync<OwnProfile>())!.Id);
+        Assert.Equal("\"v1\"",read.Headers.ETag?.Tag);
+        using var missing = await client.PatchAsJsonAsync("/api/v1/me",new {name="Synthetic",email=(string?)null});
+        Assert.Equal((HttpStatusCode)428,missing.StatusCode);
+        client.DefaultRequestHeaders.IfMatch.ParseAdd("\"v1\"");
+        using var bad = await client.PatchAsJsonAsync("/api/v1/me",new {name="Synthetic",email=(string?)null,userId=Guid.NewGuid()});
+        Assert.Equal(HttpStatusCode.BadRequest,bad.StatusCode);
+        using var ok = await client.PatchAsJsonAsync("/api/v1/me",new {name="Updated",email=(string?)null});
+        Assert.Equal(HttpStatusCode.OK,ok.StatusCode);
+        Assert.Equal("\"v2\"",ok.Headers.ETag?.Tag);
+        client.DefaultRequestHeaders.IfMatch.Clear();
+        client.DefaultRequestHeaders.IfMatch.ParseAdd("\"stale\"");
+        Assert.Equal(HttpStatusCode.PreconditionFailed,(await client.PatchAsJsonAsync("/api/v1/me",new {name="Synthetic",email=(string?)null})).StatusCode);
+        client.DefaultRequestHeaders.Authorization = new("Bearer","courier-test");
+        Assert.Equal(HttpStatusCode.Forbidden,(await client.PatchAsJsonAsync("/api/v1/me",new {name="Synthetic",email=(string?)null})).StatusCode);
+    }
+}

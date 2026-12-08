@@ -295,6 +295,53 @@ final class LogoutResponse {
 }
 
 
+final class OwnProfile {
+  final String id;
+  final String name;
+  final String phone;
+  final String? email;
+  final String audience;
+  final String version;
+  const OwnProfile({required this.id, required this.name, required this.phone, this.email, required this.audience, required this.version});
+  factory OwnProfile.fromJson(Map<String, dynamic> json) {
+    if (!["customer","courier","admin"].contains(json['audience'])) { throw FormatException('Invalid audience'); }
+    return OwnProfile(
+      id: json['id'] as String,
+      name: json['name'] as String,
+      phone: json['phone'] as String,
+      email: json['email'] == null ? null : json['email'] as String,
+      audience: json['audience'] as String,
+      version: json['version'] as String,
+    );
+  }
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'name': name,
+    'phone': phone,
+    'email': email == null ? null : email!,
+    'audience': audience,
+    'version': version,
+  };
+}
+
+
+final class UpdateOwnProfileRequest {
+  final String name;
+  final String? email;
+  const UpdateOwnProfileRequest({required this.name, this.email});
+  factory UpdateOwnProfileRequest.fromJson(Map<String, dynamic> json) {
+    return UpdateOwnProfileRequest(
+      name: json['name'] as String,
+      email: json['email'] == null ? null : json['email'] as String,
+    );
+  }
+  Map<String, dynamic> toJson() => {
+    'name': name,
+    'email': email == null ? null : email!,
+  };
+}
+
+
 final class ApiResponse {
   final int statusCode;
   final String body;
@@ -306,13 +353,37 @@ abstract interface class ApiTransport {
 abstract interface class ApiPostTransport implements ApiTransport {
   Future<ApiResponse> post(Uri uri, Map<String, dynamic> body);
 }
-final class IoTransport implements ApiPostTransport {
+abstract interface class ApiAuthorizedTransport implements ApiTransport {
+  Future<ApiResponse> authorizedGet(Uri uri, String accessToken);
+  Future<ApiResponse> authorizedPatch(Uri uri, String accessToken, String ifMatch, Map<String, dynamic> body);
+}
+final class IoTransport implements ApiPostTransport, ApiAuthorizedTransport {
   final HttpClient _client;
   IoTransport(this._client);
   @override
   Future<ApiResponse> get(Uri uri) async {
     final request = await _client.getUrl(uri);
     request.headers.set(HttpHeaders.acceptHeader, 'application/json, application/problem+json');
+    final response = await request.close();
+    return ApiResponse(response.statusCode, await utf8.decoder.bind(response).join());
+  }
+  @override
+  Future<ApiResponse> authorizedGet(Uri uri, String accessToken) =>
+      _authorized('GET', uri, accessToken);
+  @override
+  Future<ApiResponse> authorizedPatch(Uri uri, String accessToken, String ifMatch, Map<String, dynamic> body) =>
+      _authorized('PATCH', uri, accessToken, ifMatch: ifMatch, body: body);
+  Future<ApiResponse> _authorized(String method, Uri uri, String accessToken,
+      {String? ifMatch, Map<String, dynamic>? body}) async {
+    final request = await _client.openUrl(method, uri);
+    request.followRedirects = false;
+    request.headers.set(HttpHeaders.acceptHeader, 'application/json, application/problem+json');
+    request.headers.set(HttpHeaders.authorizationHeader, 'Bearer $accessToken');
+    if (ifMatch != null) request.headers.set(HttpHeaders.ifMatchHeader, ifMatch);
+    if (body != null) {
+      request.headers.contentType = ContentType.json;
+      request.write(jsonEncode(body));
+    }
     final response = await request.close();
     return ApiResponse(response.statusCode, await utf8.decoder.bind(response).join());
   }
@@ -421,5 +492,27 @@ final class DaqeeqaApiClient {
       throw ApiException(response.statusCode, problem);
     }
     return LogoutResponse.fromJson(jsonDecode(response.body) as Map<String, dynamic>);
+  }
+  Future<OwnProfile> getOwnProfile(String accessToken) async {
+    final authorized = transport;
+    if (authorized is! ApiAuthorizedTransport) { throw StateError('Transport does not support authenticated requests'); }
+    final response = await authorized.authorizedGet(baseUri.resolve('/api/v1/me'), accessToken);
+    if (response.statusCode != 200) {
+      ApiProblem? problem;
+      try { problem = ApiProblem.fromJson(jsonDecode(response.body) as Map<String, dynamic>); } catch (_) { /* Non-contract gateway response. */ }
+      throw ApiException(response.statusCode, problem);
+    }
+    return OwnProfile.fromJson(jsonDecode(response.body) as Map<String, dynamic>);
+  }
+  Future<OwnProfile> updateOwnProfile(UpdateOwnProfileRequest input, String accessToken, String ifMatch) async {
+    final authorized = transport;
+    if (authorized is! ApiAuthorizedTransport) { throw StateError('Transport does not support authenticated requests'); }
+    final response = await authorized.authorizedPatch(baseUri.resolve('/api/v1/me'), accessToken, ifMatch, input.toJson());
+    if (response.statusCode != 200) {
+      ApiProblem? problem;
+      try { problem = ApiProblem.fromJson(jsonDecode(response.body) as Map<String, dynamic>); } catch (_) { /* Non-contract gateway response. */ }
+      throw ApiException(response.statusCode, problem);
+    }
+    return OwnProfile.fromJson(jsonDecode(response.body) as Map<String, dynamic>);
   }
 }

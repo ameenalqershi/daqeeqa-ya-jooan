@@ -304,6 +304,101 @@
           }
         }
       }
+    },
+    "/api/v1/me": {
+      "get": {
+        "operationId": "getOwnProfile",
+        "summary": "Authenticated user profile for any application",
+        "security": [
+          {
+            "BearerAccess": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Own profile",
+            "headers": {
+              "ETag": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Strong ETag; quote the version in If-Match."
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OwnProfile"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Problem details",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "operationId": "updateOwnProfile",
+        "summary": "Customer profile name/email update; staff credential changes require a separate workflow",
+        "security": [
+          {
+            "BearerAccess": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Own profile",
+            "headers": {
+              "ETag": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Strong ETag; quote the version in If-Match."
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OwnProfile"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Problem details",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IfMatch"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateOwnProfileRequest"
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -664,6 +759,65 @@
             "type": "boolean"
           }
         }
+      },
+      "OwnProfile": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "name",
+          "phone",
+          "email",
+          "audience",
+          "version"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "phone": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string",
+            "nullable": true
+          },
+          "audience": {
+            "type": "string",
+            "enum": [
+              "customer",
+              "courier",
+              "admin"
+            ]
+          },
+          "version": {
+            "type": "string"
+          }
+        }
+      },
+      "UpdateOwnProfileRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "name",
+          "email"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160
+          },
+          "email": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 254
+          }
+        }
       }
     },
     "parameters": {
@@ -705,6 +859,13 @@
           "minimum": 1,
           "maximum": 100
         }
+      }
+    },
+    "securitySchemes": {
+      "BearerAccess": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "Opaque audience-bound access token."
       }
     }
   }
