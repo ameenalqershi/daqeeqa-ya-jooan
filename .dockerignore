@@ -1,0 +1,11 @@
+**/bin
+**/obj
+.git
+.env
+.env.*
+**/.env
+**/.env.*
+**/TestResults
+apps
+design
+tests

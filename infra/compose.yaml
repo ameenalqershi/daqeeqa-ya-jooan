@@ -1,0 +1,42 @@
+# Development only; never use as production configuration.
+x-api: &api
+  build:
+    context: ..
+    dockerfile: infra/api.Dockerfile
+  environment:
+    ASPNETCORE_ENVIRONMENT: Development
+    Database__Host: db
+    Database__Name: ${POSTGRES_DB:?set POSTGRES_DB}
+    Database__User: ${POSTGRES_USER:?set POSTGRES_USER}
+    Database__Password: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+    Database__SslMode: Disable
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:?set POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER:?set POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+  migrate:
+    <<: *api
+    command: ["--migrate"]
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: "no"
+  api:
+    <<: *api
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    ports:
+      - "127.0.0.1:${API_PORT:-5080}:8080"
+volumes:
+  db-data:
