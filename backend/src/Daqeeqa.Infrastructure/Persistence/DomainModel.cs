@@ -30,6 +30,22 @@ internal static class DomainModel
             e.HasIndex(x => x.Status);
         });
 
+        model.Entity<UserPreference>(e =>
+        {
+            e.ToTable("user_preferences","identity", t =>
+            {
+                t.HasCheckConstraint("ck_preferences_audience","\"Audience\" IN (1, 2)");
+                t.HasCheckConstraint("ck_preferences_language","\"Language\" = 'ar'");
+                t.HasCheckConstraint("ck_preferences_location","(\"Audience\" = 1 AND \"LocationEnabled\" IS NULL) OR (\"Audience\" = 2 AND \"LocationEnabled\" IS NOT NULL)");
+            });
+            e.HasKey(x=>x.Id);
+            e.Property(x=>x.Id).ValueGeneratedNever();
+            e.HasIndex(x=>new{x.UserId,x.Audience}).IsUnique();
+            e.Property(x=>x.Version).IsRowVersion();
+            e.Property(x=>x.Language).HasMaxLength(8).IsRequired();
+            e.HasOne<User>().WithMany().HasForeignKey(x=>x.UserId).OnDelete(DeleteBehavior.Restrict);
+        });
+
         model.Entity<Role>(e =>
         {
             e.ToTable("roles", "identity");

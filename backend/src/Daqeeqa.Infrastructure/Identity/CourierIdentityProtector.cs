@@ -24,4 +24,31 @@ public static class CourierIdentityProtector
         }
         finally{CryptographicOperations.ZeroMemory(key);CryptographicOperations.ZeroMemory(plaintext);}
     }
+    public static bool? Matches(IConfiguration config,string protectedNumber,string provided,Guid ownerId)
+    {
+        byte[] key;
+        try { key=Convert.FromBase64String(config["Identity:DocumentEncryptionKey"]??""); }
+        catch(FormatException){return null;}
+        if(key.Length!=32){CryptographicOperations.ZeroMemory(key);return null;}
+        byte[]? plain=null;byte[]? candidate=null;
+        try
+        {
+            if(!protectedNumber.StartsWith("v1.",StringComparison.Ordinal))return null;
+            var data=Convert.FromBase64String(protectedNumber[3..]);
+            if(data.Length is <32 or >60)return null;
+            plain=new byte[data.Length-28];
+            using var aes=new AesGcm(key,16);
+            aes.Decrypt(data.AsSpan(0,12),data.AsSpan(28),data.AsSpan(12,16),plain,ownerId.ToByteArray());
+            candidate=Encoding.UTF8.GetBytes(provided);
+            return CryptographicOperations.FixedTimeEquals(plain,candidate);
+        }
+        catch(FormatException){return null;}
+        catch(CryptographicException){return null;}
+        finally
+        {
+            CryptographicOperations.ZeroMemory(key);
+            if(plain is not null)CryptographicOperations.ZeroMemory(plain);
+            if(candidate is not null)CryptographicOperations.ZeroMemory(candidate);
+        }
+    }
 }

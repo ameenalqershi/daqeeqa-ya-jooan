@@ -16,7 +16,7 @@ public sealed class RelationalModelTests
     {
         using var db = Context();
         var types = db.Model.GetEntityTypes().ToArray();
-        Assert.Equal(36, types.Length);
+        Assert.Equal(37, types.Length);
         Assert.Equal(9, types.Select(e => e.GetSchema()).Distinct().Count());
         Assert.All(types, type =>
         {

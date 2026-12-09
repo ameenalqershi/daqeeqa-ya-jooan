@@ -42,7 +42,7 @@ public sealed class PostgresOtpChallengeStore(DaqeeqaDbContext db, IOtpCodeProte
         await using var transaction = await db.Database.BeginTransactionAsync(System.Data.IsolationLevel.ReadCommitted, cancellationToken);
         await LockPhone(phone, cancellationToken);
         var challenge = await db.Set<OtpChallenge>().SingleOrDefaultAsync(c => c.Id == id
-            && c.Phone == phone && c.Audience == audience, cancellationToken);
+            && c.Phone == phone && c.Audience == audience && !c.IsCourierEnrollment, cancellationToken);
         if (challenge is null) return OtpOutcome.Invalid;
         // Refresh tracked state after acquiring the lock in case the caller reused a context.
         await db.Entry(challenge).ReloadAsync(cancellationToken);
