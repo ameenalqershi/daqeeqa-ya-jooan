@@ -711,6 +711,216 @@ final class RestorePendingCourierRequest {
 }
 
 
+final class CustomerRestaurant {
+  final String id;
+  final String name;
+  final String? address;
+  final bool isOpenNow;
+  const CustomerRestaurant({required this.id, required this.name, this.address, required this.isOpenNow});
+  factory CustomerRestaurant.fromJson(Map<String, dynamic> json) {
+    return CustomerRestaurant(
+      id: json['id'] as String,
+      name: json['name'] as String,
+      address: json['address'] == null ? null : json['address'] as String,
+      isOpenNow: json['isOpenNow'] as bool,
+    );
+  }
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'name': name,
+    'address': address == null ? null : address!,
+    'isOpenNow': isOpenNow,
+  };
+}
+
+
+final class CatalogCategory {
+  final String id;
+  final String name;
+  final int sortOrder;
+  const CatalogCategory({required this.id, required this.name, required this.sortOrder});
+  factory CatalogCategory.fromJson(Map<String, dynamic> json) {
+    return CatalogCategory(
+      id: json['id'] as String,
+      name: json['name'] as String,
+      sortOrder: json['sortOrder'] as int,
+    );
+  }
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'name': name,
+    'sortOrder': sortOrder,
+  };
+}
+
+
+final class CustomerMeal {
+  final String id;
+  final String restaurantId;
+  final String categoryId;
+  final String name;
+  final String? description;
+  final int amountMinor;
+  final String currency;
+  final bool isAvailable;
+  const CustomerMeal({required this.id, required this.restaurantId, required this.categoryId, required this.name, this.description, required this.amountMinor, required this.currency, required this.isAvailable});
+  factory CustomerMeal.fromJson(Map<String, dynamic> json) {
+    return CustomerMeal(
+      id: json['id'] as String,
+      restaurantId: json['restaurantId'] as String,
+      categoryId: json['categoryId'] as String,
+      name: json['name'] as String,
+      description: json['description'] == null ? null : json['description'] as String,
+      amountMinor: json['amountMinor'] as int,
+      currency: json['currency'] as String,
+      isAvailable: json['isAvailable'] as bool,
+    );
+  }
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'restaurantId': restaurantId,
+    'categoryId': categoryId,
+    'name': name,
+    'description': description == null ? null : description!,
+    'amountMinor': amountMinor,
+    'currency': currency,
+    'isAvailable': isAvailable,
+  };
+}
+
+
+final class CatalogMealOption {
+  final String id;
+  final String name;
+  final int amountMinor;
+  final String currency;
+  final bool isAvailable;
+  const CatalogMealOption({required this.id, required this.name, required this.amountMinor, required this.currency, required this.isAvailable});
+  factory CatalogMealOption.fromJson(Map<String, dynamic> json) {
+    return CatalogMealOption(
+      id: json['id'] as String,
+      name: json['name'] as String,
+      amountMinor: json['amountMinor'] as int,
+      currency: json['currency'] as String,
+      isAvailable: json['isAvailable'] as bool,
+    );
+  }
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'name': name,
+    'amountMinor': amountMinor,
+    'currency': currency,
+    'isAvailable': isAvailable,
+  };
+}
+
+
+final class CatalogOptionGroup {
+  final String id;
+  final String name;
+  final int minSelections;
+  final int maxSelections;
+  final List<CatalogMealOption> options;
+  const CatalogOptionGroup({required this.id, required this.name, required this.minSelections, required this.maxSelections, required this.options});
+  factory CatalogOptionGroup.fromJson(Map<String, dynamic> json) {
+    return CatalogOptionGroup(
+      id: json['id'] as String,
+      name: json['name'] as String,
+      minSelections: json['minSelections'] as int,
+      maxSelections: json['maxSelections'] as int,
+      options: (json['options'] as List<dynamic>).map((item) => CatalogMealOption.fromJson(item as Map<String, dynamic>)).toList(),
+    );
+  }
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'name': name,
+    'minSelections': minSelections,
+    'maxSelections': maxSelections,
+    'options': options.map((item) => item.toJson()).toList(),
+  };
+}
+
+
+final class CustomerMealDetail {
+  final CustomerMeal meal;
+  final List<CatalogOptionGroup> groups;
+  final bool canSelectRequiredOptions;
+  const CustomerMealDetail({required this.meal, required this.groups, required this.canSelectRequiredOptions});
+  factory CustomerMealDetail.fromJson(Map<String, dynamic> json) {
+    return CustomerMealDetail(
+      meal: CustomerMeal.fromJson(json['meal'] as Map<String, dynamic>),
+      groups: (json['groups'] as List<dynamic>).map((item) => CatalogOptionGroup.fromJson(item as Map<String, dynamic>)).toList(),
+      canSelectRequiredOptions: json['canSelectRequiredOptions'] as bool,
+    );
+  }
+  Map<String, dynamic> toJson() => {
+    'meal': meal.toJson(),
+    'groups': groups.map((item) => item.toJson()).toList(),
+    'canSelectRequiredOptions': canSelectRequiredOptions,
+  };
+}
+
+
+final class RestaurantCatalogPage {
+  final List<CustomerRestaurant> items;
+  final int offset;
+  final bool hasMore;
+  const RestaurantCatalogPage({required this.items, required this.offset, required this.hasMore});
+  factory RestaurantCatalogPage.fromJson(Map<String, dynamic> json) {
+    return RestaurantCatalogPage(
+      items: (json['items'] as List<dynamic>).map((item) => CustomerRestaurant.fromJson(item as Map<String, dynamic>)).toList(),
+      offset: json['offset'] as int,
+      hasMore: json['hasMore'] as bool,
+    );
+  }
+  Map<String, dynamic> toJson() => {
+    'items': items.map((item) => item.toJson()).toList(),
+    'offset': offset,
+    'hasMore': hasMore,
+  };
+}
+
+
+final class CategoryCatalogPage {
+  final List<CatalogCategory> items;
+  final int offset;
+  final bool hasMore;
+  const CategoryCatalogPage({required this.items, required this.offset, required this.hasMore});
+  factory CategoryCatalogPage.fromJson(Map<String, dynamic> json) {
+    return CategoryCatalogPage(
+      items: (json['items'] as List<dynamic>).map((item) => CatalogCategory.fromJson(item as Map<String, dynamic>)).toList(),
+      offset: json['offset'] as int,
+      hasMore: json['hasMore'] as bool,
+    );
+  }
+  Map<String, dynamic> toJson() => {
+    'items': items.map((item) => item.toJson()).toList(),
+    'offset': offset,
+    'hasMore': hasMore,
+  };
+}
+
+
+final class MealCatalogPage {
+  final List<CustomerMeal> items;
+  final int offset;
+  final bool hasMore;
+  const MealCatalogPage({required this.items, required this.offset, required this.hasMore});
+  factory MealCatalogPage.fromJson(Map<String, dynamic> json) {
+    return MealCatalogPage(
+      items: (json['items'] as List<dynamic>).map((item) => CustomerMeal.fromJson(item as Map<String, dynamic>)).toList(),
+      offset: json['offset'] as int,
+      hasMore: json['hasMore'] as bool,
+    );
+  }
+  Map<String, dynamic> toJson() => {
+    'items': items.map((item) => item.toJson()).toList(),
+    'offset': offset,
+    'hasMore': hasMore,
+  };
+}
+
+
 final class ApiResponse {
   final int statusCode;
   final String body;
@@ -1089,5 +1299,71 @@ final class DaqeeqaApiClient {
       throw ApiException(response.statusCode, problem);
     }
     return AccountSummary.fromJson(jsonDecode(response.body) as Map<String, dynamic>);
+  }
+  Future<RestaurantCatalogPage> listRestaurants(String accessToken, {String q = '', int offset = 0, int pageSize = 50}) async {
+    final authorized = transport;
+    if (authorized is! ApiAuthorizedTransport) { throw StateError('Transport does not support authenticated requests'); }
+    final response = await authorized.authorizedGet(baseUri.resolve('/api/v1/restaurants').replace(queryParameters: {'q': q.toString(), 'offset': offset.toString(), 'pageSize': pageSize.toString()}), accessToken);
+    if (response.statusCode != 200) {
+      ApiProblem? problem;
+      try { problem = ApiProblem.fromJson(jsonDecode(response.body) as Map<String, dynamic>); } catch (_) { /* Non-contract gateway response. */ }
+      throw ApiException(response.statusCode, problem);
+    }
+    return RestaurantCatalogPage.fromJson(jsonDecode(response.body) as Map<String, dynamic>);
+  }
+  Future<CustomerRestaurant> getRestaurant(String accessToken, String id) async {
+    final authorized = transport;
+    if (authorized is! ApiAuthorizedTransport) { throw StateError('Transport does not support authenticated requests'); }
+    final response = await authorized.authorizedGet(baseUri.resolve('/api/v1/restaurants/${Uri.encodeComponent(id)}'), accessToken);
+    if (response.statusCode != 200) {
+      ApiProblem? problem;
+      try { problem = ApiProblem.fromJson(jsonDecode(response.body) as Map<String, dynamic>); } catch (_) { /* Non-contract gateway response. */ }
+      throw ApiException(response.statusCode, problem);
+    }
+    return CustomerRestaurant.fromJson(jsonDecode(response.body) as Map<String, dynamic>);
+  }
+  Future<CategoryCatalogPage> listCategories(String accessToken, {int offset = 0, int pageSize = 50}) async {
+    final authorized = transport;
+    if (authorized is! ApiAuthorizedTransport) { throw StateError('Transport does not support authenticated requests'); }
+    final response = await authorized.authorizedGet(baseUri.resolve('/api/v1/categories').replace(queryParameters: {'offset': offset.toString(), 'pageSize': pageSize.toString()}), accessToken);
+    if (response.statusCode != 200) {
+      ApiProblem? problem;
+      try { problem = ApiProblem.fromJson(jsonDecode(response.body) as Map<String, dynamic>); } catch (_) { /* Non-contract gateway response. */ }
+      throw ApiException(response.statusCode, problem);
+    }
+    return CategoryCatalogPage.fromJson(jsonDecode(response.body) as Map<String, dynamic>);
+  }
+  Future<MealCatalogPage> listRestaurantMeals(String accessToken, String id, {String q = '', String categoryId = '', int offset = 0, int pageSize = 50}) async {
+    final authorized = transport;
+    if (authorized is! ApiAuthorizedTransport) { throw StateError('Transport does not support authenticated requests'); }
+    final response = await authorized.authorizedGet(baseUri.resolve('/api/v1/restaurants/${Uri.encodeComponent(id)}/meals').replace(queryParameters: {'q': q.toString(), 'categoryId': categoryId.toString(), 'offset': offset.toString(), 'pageSize': pageSize.toString()}), accessToken);
+    if (response.statusCode != 200) {
+      ApiProblem? problem;
+      try { problem = ApiProblem.fromJson(jsonDecode(response.body) as Map<String, dynamic>); } catch (_) { /* Non-contract gateway response. */ }
+      throw ApiException(response.statusCode, problem);
+    }
+    return MealCatalogPage.fromJson(jsonDecode(response.body) as Map<String, dynamic>);
+  }
+  Future<MealCatalogPage> searchMeals(String accessToken, {String q = '', String categoryId = '', int offset = 0, int pageSize = 50}) async {
+    final authorized = transport;
+    if (authorized is! ApiAuthorizedTransport) { throw StateError('Transport does not support authenticated requests'); }
+    final response = await authorized.authorizedGet(baseUri.resolve('/api/v1/meals').replace(queryParameters: {'q': q.toString(), 'categoryId': categoryId.toString(), 'offset': offset.toString(), 'pageSize': pageSize.toString()}), accessToken);
+    if (response.statusCode != 200) {
+      ApiProblem? problem;
+      try { problem = ApiProblem.fromJson(jsonDecode(response.body) as Map<String, dynamic>); } catch (_) { /* Non-contract gateway response. */ }
+      throw ApiException(response.statusCode, problem);
+    }
+    return MealCatalogPage.fromJson(jsonDecode(response.body) as Map<String, dynamic>);
+  }
+  Future<CustomerMealDetail> getMeal(String accessToken, String id) async {
+    final authorized = transport;
+    if (authorized is! ApiAuthorizedTransport) { throw StateError('Transport does not support authenticated requests'); }
+    final response = await authorized.authorizedGet(baseUri.resolve('/api/v1/meals/${Uri.encodeComponent(id)}'), accessToken);
+    if (response.statusCode != 200) {
+      ApiProblem? problem;
+      try { problem = ApiProblem.fromJson(jsonDecode(response.body) as Map<String, dynamic>); } catch (_) { /* Non-contract gateway response. */ }
+      throw ApiException(response.statusCode, problem);
+    }
+    return CustomerMealDetail.fromJson(jsonDecode(response.body) as Map<String, dynamic>);
   }
 }

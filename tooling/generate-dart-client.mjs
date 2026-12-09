@@ -119,7 +119,7 @@ for (const [path,methods] of Object.entries(spec.paths)) for(const [method,op] o
   const queryParams=parameters.filter(p=>p.in==='query');
   const known=pathParams.length+queryParams.length+(ifMatch?1:0);
   if (known!==parameters.length || pathParams.some(p=>p.schema?.type!=='string'||!p.required||!path.includes('{'+p.name+'}'))
-      || queryParams.some(p=>p.schema?.type!=='integer'||p.required||!Number.isInteger(p.schema.default))
+      || queryParams.some(p=>p.required||!(p.schema?.type==='integer'&&Number.isInteger(p.schema.default)||p.schema?.type==='string'&&p.schema.default===''))
       || (path.match(/\{/g)?.length??0)!==pathParams.length
       || (method==='get'&&op.requestBody)
       || !(secured?(method==='get'&&!ifMatch||method==='post'&&!ifMatch&&op.requestBody||method==='patch'&&ifMatch):['get','post'].includes(method)))
@@ -127,7 +127,7 @@ for (const [path,methods] of Object.entries(spec.paths)) for(const [method,op] o
   const model=type(op.responses['200'].content['application/json'].schema);
   const body=op.requestBody?type(op.requestBody.content['application/json'].schema):null;
   const params=[...(body?[body+' input']:[]),...(secured?['String accessToken']:[]),...pathParams.map(p=>'String '+p.name),...(ifMatch?['String ifMatch']:[])];
-  const optional=queryParams.length?'{'+queryParams.map(p=>'int '+p.name+' = '+p.schema.default).join(', ')+'}':null;
+  const optional=queryParams.length?'{'+queryParams.map(p=>p.schema.type==='string'?"String "+p.name+" = ''":'int '+p.name+' = '+p.schema.default).join(', ')+'}':null;
   if(optional)params.push(optional);
   let resolved=path;
   for(const p of pathParams) resolved=resolved.replace('{'+p.name+'}', '${Uri.encodeComponent('+p.name+')}');

@@ -35,4 +35,22 @@ public sealed class CatalogQueryTranslationTests
         Assert.Contains("mealId",sql,StringComparison.OrdinalIgnoreCase);
         Assert.Contains("LIMIT",sql);
     }
+    [Fact]
+    public void CustomerSearchTranslatesLiteralPatternAndVisibilityPredicates()
+    {
+        using var db=Db();
+        var reader=new PostgresCustomerCatalogReader(db,new Clock(),new PostgresCatalogReader(db));
+        var sql=reader.SearchQuery(Guid.NewGuid(),Guid.NewGuid(),"50%_special",2,3).ToQueryString();
+        Assert.Contains("ILIKE",sql,StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("WHERE",sql);
+        Assert.Contains("LIMIT",sql);
+        Assert.Contains("OFFSET",sql);
+        Assert.Contains("Currency",sql);
+        Assert.Contains("Status",sql);
+    }
+
+    private sealed class Clock:Daqeeqa.Application.Time.IClock
+    {
+        public DateTimeOffset UtcNow=>DateTimeOffset.UtcNow;
+    }
 }
