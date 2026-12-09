@@ -53,6 +53,8 @@ public sealed class PostgresAccountAdministration(DaqeeqaDbContext db,IClock clo
         if (target is null) return new(AccountOutcome.NotFound);
         await db.Entry(target).ReloadAsync(ct);
         if (Version(target.Version)!=version) return new(AccountOutcome.Conflict);
+        if(status=="Active" && await db.Set<CourierProfile>().AnyAsync(c=>c.UserId==targetId && c.Status!="Approved",ct))
+            return new(AccountOutcome.Invalid);
         if (target.Status == status)
         {
             await tx.CommitAsync(ct);

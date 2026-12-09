@@ -55,7 +55,10 @@ abstract interface class ApiAuthorizedTransport implements ApiTransport {
   Future<ApiResponse> authorizedGet(Uri uri, String accessToken);
   Future<ApiResponse> authorizedPatch(Uri uri, String accessToken, String ifMatch, Map<String, dynamic> body);
 }
-final class IoTransport implements ApiPostTransport, ApiAuthorizedTransport {
+abstract interface class ApiAuthorizedPostTransport implements ApiAuthorizedTransport {
+  Future<ApiResponse> authorizedPost(Uri uri, String accessToken, Map<String, dynamic> body);
+}
+final class IoTransport implements ApiPostTransport, ApiAuthorizedPostTransport {
   final HttpClient _client;
   IoTransport(this._client);
   @override
@@ -65,6 +68,9 @@ final class IoTransport implements ApiPostTransport, ApiAuthorizedTransport {
     final response = await request.close();
     return ApiResponse(response.statusCode, await utf8.decoder.bind(response).join());
   }
+  @override
+  Future<ApiResponse> authorizedPost(Uri uri, String accessToken, Map<String, dynamic> body) =>
+      _authorized('POST', uri, accessToken, body: body);
   @override
   Future<ApiResponse> authorizedGet(Uri uri, String accessToken) =>
       _authorized('GET', uri, accessToken);
@@ -116,7 +122,7 @@ for (const [path,methods] of Object.entries(spec.paths)) for(const [method,op] o
       || queryParams.some(p=>p.schema?.type!=='integer'||p.required||!Number.isInteger(p.schema.default))
       || (path.match(/\{/g)?.length??0)!==pathParams.length
       || (method==='get'&&op.requestBody)
-      || !(secured?(method==='get'&&!ifMatch||method==='patch'&&ifMatch):['get','post'].includes(method)))
+      || !(secured?(method==='get'&&!ifMatch||method==='post'&&!ifMatch&&op.requestBody||method==='patch'&&ifMatch):['get','post'].includes(method)))
     throw Error('Unsupported operation '+path);
   const model=type(op.responses['200'].content['application/json'].schema);
   const body=op.requestBody?type(op.requestBody.content['application/json'].schema):null;
@@ -131,7 +137,10 @@ for (const [path,methods] of Object.entries(spec.paths)) for(const [method,op] o
   if (secured) {
     out.push('    final authorized = transport;',
       "    if (authorized is! ApiAuthorizedTransport) { throw StateError('Transport does not support authenticated requests'); }");
-    if (method === 'patch') out.push(`    final response = await authorized.authorizedPatch(${uri}, accessToken, ifMatch, input.toJson());`);
+    if (method === 'post') out.push(
+      "    if (authorized is! ApiAuthorizedPostTransport) { throw StateError('Transport does not support authenticated POST'); }",
+      `    final response = await authorized.authorizedPost(${uri}, accessToken, input.toJson());`);
+    else if (method === 'patch') out.push(`    final response = await authorized.authorizedPatch(${uri}, accessToken, ifMatch, input.toJson());`);
     else out.push(`    final response = await authorized.authorizedGet(${uri}, accessToken);`);
   } else if (body) out.push(
     '    final postTransport = transport;',

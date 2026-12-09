@@ -48,4 +48,6 @@ public sealed class CourierProfile
     public required string VehicleType { get; init; }
     public required string Status { get; set; }
     public DateTimeOffset CreatedAt { get; init; }
+    public string? ProtectedIdentityNumber { get; init; }
+    public string? MaskedIdentityNumber { get; init; }
 }
