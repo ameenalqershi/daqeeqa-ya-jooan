@@ -1,3 +1,4 @@
+using Daqeeqa.Application.Catalog;
 using System.Net;
 using System.Net.Http.Json;
 using Daqeeqa.Application.Identity;
@@ -78,6 +79,20 @@ public sealed class ProfileApiTests
             =>Task.FromResult(version!="v1"?new AccountResult(AccountOutcome.Conflict):
                 new AccountResult(AccountOutcome.Success,new(targetId,"Synthetic","+967*****3456","Pending","v2")));
     }
+    private sealed class CatalogReader : ICustomerCatalogReader
+    {
+        public Task<CatalogPage<CustomerRestaurant>> BrowseRestaurantsAsync(string term,int offset,int pageSize,CancellationToken ct)
+            =>Task.FromResult(new CatalogPage<CustomerRestaurant>([new(Owner,term,"Synthetic street",true)],offset,false));
+        public Task<CustomerRestaurant?> RestaurantAsync(Guid id,CancellationToken ct)
+            =>Task.FromResult<CustomerRestaurant?>(id==Owner?new(id,"Synthetic","Synthetic street",true):null);
+        public Task<CatalogPage<CategoryRead>> CategoriesAsync(int offset,int pageSize,CancellationToken ct)
+            =>Task.FromResult(new CatalogPage<CategoryRead>([new(Owner,"Synthetic",0)],offset,false));
+        public Task<CatalogPage<CustomerMeal>?> BrowseMealsAsync(Guid? restaurantId,Guid? categoryId,string term,int offset,int pageSize,CancellationToken ct)
+            =>Task.FromResult<CatalogPage<CustomerMeal>?>(restaurantId.HasValue&&restaurantId!=Owner?null:
+                new([new(Owner,Owner,categoryId??Owner,term,null,1200,"YER",true)],offset,false));
+        public Task<CustomerMealDetail?> CustomerMealAsync(Guid mealId,CancellationToken ct)
+            =>Task.FromResult<CustomerMealDetail?>(mealId==Owner?new(new(Owner,Owner,Owner,"Synthetic",null,1200,"YER",true),[],true):null);
+    }
     private sealed class Factory : WebApplicationFactory<Program>
     {
         protected override IHost CreateHost(IHostBuilder builder)
@@ -91,7 +106,7 @@ public sealed class ProfileApiTests
         }
         protected override void ConfigureWebHost(IWebHostBuilder builder)
         {
-            builder.ConfigureServices(s => { s.AddSingleton<ISessionService,Sessions>(); s.AddSingleton<IProfileService,Profiles>(); s.AddSingleton<IUserPreferences,Preferences>(); s.AddSingleton<ICourierOwnProfile,CourierProfileReader>(); s.AddSingleton<IAccountAdministration,Accounts>(); s.AddSingleton<IAccountDirectoryDetails,DirectoryDetails>(); s.AddSingleton<ICourierReview,ReviewService>(); s.AddSingleton<IPendingCourierRestoration,PendingRestoration>(); });
+            builder.ConfigureServices(s => { s.AddSingleton<ISessionService,Sessions>(); s.AddSingleton<IProfileService,Profiles>(); s.AddSingleton<IUserPreferences,Preferences>(); s.AddSingleton<ICourierOwnProfile,CourierProfileReader>(); s.AddSingleton<IAccountAdministration,Accounts>(); s.AddSingleton<IAccountDirectoryDetails,DirectoryDetails>(); s.AddSingleton<ICourierReview,ReviewService>(); s.AddSingleton<IPendingCourierRestoration,PendingRestoration>(); s.AddSingleton<ICustomerCatalogReader,CatalogReader>(); });
         }
     }
 
@@ -250,5 +265,33 @@ public sealed class ProfileApiTests
         client.DefaultRequestHeaders.IfMatch.Clear();
         client.DefaultRequestHeaders.IfMatch.ParseAdd("\"stale\"");
         Assert.Equal(HttpStatusCode.PreconditionFailed,(await client.PatchAsJsonAsync(path,new {restore=true})).StatusCode);
+    }
+    [Fact]
+    public async Task CatalogEndpointsEnforceCustomerAudienceAndValidateFilters()
+    {
+        await using var factory=new Factory();
+        using var client=factory.CreateClient();
+        Assert.Equal(HttpStatusCode.Unauthorized,(await client.GetAsync("/api/v1/restaurants")).StatusCode);
+        client.DefaultRequestHeaders.Authorization=new("Bearer","courier-test");
+        Assert.Equal(HttpStatusCode.Unauthorized,(await client.GetAsync("/api/v1/categories")).StatusCode);
+        client.DefaultRequestHeaders.Authorization=new("Bearer","admin-test");
+        Assert.Equal(HttpStatusCode.Unauthorized,(await client.GetAsync("/api/v1/meals")).StatusCode);
+        client.DefaultRequestHeaders.Authorization=new("Bearer","customer-test");
+        Assert.Equal(HttpStatusCode.BadRequest,(await client.GetAsync("/api/v1/restaurants?pageSize=101")).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest,(await client.GetAsync("/api/v1/meals?categoryId=bad")).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest,(await client.GetAsync("/api/v1/meals?q="+new string('a',101))).StatusCode);
+        var restaurants=Assert.IsType<CatalogPage<CustomerRestaurant>>(await client.GetFromJsonAsync<CatalogPage<CustomerRestaurant>>("/api/v1/restaurants?q=%20burger%20&offset=2"));
+        Assert.Equal(2,restaurants.Offset);
+        Assert.Equal("burger",Assert.Single(restaurants.Items).Name);
+        Assert.Equal(HttpStatusCode.OK,(await client.GetAsync("/api/v1/restaurants/"+Owner)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK,(await client.GetAsync("/api/v1/categories")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound,(await client.GetAsync("/api/v1/restaurants/"+Guid.NewGuid()+"/meals")).StatusCode);
+        var meals=Assert.IsType<CatalogPage<CustomerMeal>>(await client.GetFromJsonAsync<CatalogPage<CustomerMeal>>("/api/v1/restaurants/"+Owner+"/meals?q=meal&categoryId="+Owner));
+        Assert.Equal(Owner,Assert.Single(meals.Items).CategoryId);
+        Assert.Equal(HttpStatusCode.OK,(await client.GetAsync("/api/v1/meals?q=meal")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound,(await client.GetAsync("/api/v1/meals/"+Guid.NewGuid())).StatusCode);
+        var detail=Assert.IsType<CustomerMealDetail>(await client.GetFromJsonAsync<CustomerMealDetail>("/api/v1/meals/"+Owner));
+        Assert.True(detail.CanSelectRequiredOptions);
+        Assert.Equal("YER",detail.Meal.Currency);
     }
 }

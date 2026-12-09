@@ -17,6 +17,7 @@ public static class DependencyInjection
         services.AddDbContext<DaqeeqaDbContext>(options => options.UseNpgsql(connection));
         services.AddScoped<ISessionService, PostgresSessionService>();
         services.AddScoped<Daqeeqa.Application.Catalog.ICatalogReader,Daqeeqa.Infrastructure.Catalog.PostgresCatalogReader>();
+        services.AddScoped<Daqeeqa.Application.Catalog.ICustomerCatalogReader,Daqeeqa.Infrastructure.Catalog.PostgresCustomerCatalogReader>();
         services.AddScoped<IProfileService, PostgresProfileService>();
         services.AddScoped<IUserPreferences, PostgresUserPreferences>();
         services.AddScoped<ICourierOwnProfile, PostgresCourierOwnProfile>();

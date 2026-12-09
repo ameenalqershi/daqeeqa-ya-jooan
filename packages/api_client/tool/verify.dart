@@ -83,6 +83,19 @@ Future<void> main() async {
       check(restored.status == 'Pending' && transport.last!.path == '/api/v1/admin/couriers/synthetic/restore-pending');
       check(transport.version == '"v1"' && transport.body!['restore'] == true);
     }
+    if (consumer == 'customer') {
+      transport.response = const ApiResponse(200, '{"items":[{"id":"synthetic","name":"Synthetic","address":null,"isOpenNow":true}],"offset":0,"hasMore":false}');
+      final restaurants = await api.listRestaurants('synthetic-access',q:'برجر %',pageSize:10);
+      check(restaurants.items.single.isOpenNow && transport.last!.queryParameters['q']=='برجر %' && transport.last!.queryParameters['pageSize']=='10');
+      transport.response = const ApiResponse(200, '{"items":[{"id":"synthetic","restaurantId":"r","categoryId":"c","name":"Meal","description":null,"amountMinor":1200,"currency":"YER","isAvailable":true}],"offset":0,"hasMore":false}');
+      final meals = await api.listRestaurantMeals('synthetic-access','r',q:'meal',categoryId:'c');
+      check(meals.items.single.amountMinor==1200 && transport.last!.path=='/api/v1/restaurants/r/meals' && transport.last!.queryParameters['categoryId']=='c');
+      await api.searchMeals('synthetic-access',q:'meal');
+      check(transport.last!.path=='/api/v1/meals');
+      transport.response = const ApiResponse(200, '{"meal":{"id":"synthetic","restaurantId":"r","categoryId":"c","name":"Meal","description":null,"amountMinor":1200,"currency":"YER","isAvailable":true},"groups":[],"canSelectRequiredOptions":true}');
+      final detail = await api.getMeal('synthetic-access','synthetic');
+      check(detail.canSelectRequiredOptions && transport.last!.path=='/api/v1/meals/synthetic');
+    }
     print('$consumer consumer probe passed');
   }
   check(Money.fromJson({'amountMinor': 9000000000, 'currency':'YER'}).amountMinor == 9000000000);
