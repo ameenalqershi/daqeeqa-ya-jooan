@@ -83,6 +83,7 @@ app.MapAccountAdministration();
 app.MapStaffProvisioning();
 app.MapCourierOnboarding();
 app.MapCustomerCatalog();
+app.MapAdminCatalog();
 app.MapHealthChecks("/health/live", new HealthCheckOptions { Predicate = _ => false });
 app.MapHealthChecks("/health/ready", new HealthCheckOptions { Predicate = registration => registration.Tags.Contains("ready") });
 app.MapGet("/api/v1/system/info", () => new SystemInfo("daqeeqa", "v1")).WithName("getSystemInfo");

@@ -1,3 +1,4 @@
+using Daqeeqa.Domain.Catalog;
 using Daqeeqa.Application.Catalog;
 using System.Net;
 using System.Net.Http.Json;
@@ -14,13 +15,14 @@ namespace Daqeeqa.FoundationTests;
 public sealed class ProfileApiTests
 {
     private static readonly Guid Owner = Guid.NewGuid();
+    private static readonly Guid RestrictedAdmin = Guid.NewGuid();
     private sealed class Sessions : ISessionService
     {
         public Task<SessionPrincipal?> AuthenticateAsync(string accessToken,AuthAudience audience,CancellationToken ct)
             => Task.FromResult<SessionPrincipal?>(accessToken == "customer-test" && audience == AuthAudience.Customer
                 || accessToken == "courier-test" && audience == AuthAudience.Courier
                 || accessToken == "admin-test" && audience == AuthAudience.Admin
-                ? new(Owner,audience) : null);
+                ? new(Owner,audience) : accessToken=="restricted-admin-test" && audience==AuthAudience.Admin?new(RestrictedAdmin,audience):null);
         public Task<SessionTokens?> IssueForVerifiedUserAsync(Guid userId,AuthAudience audience,CancellationToken ct) => throw new NotSupportedException();
         public Task<SessionTokens?> RefreshAsync(string refreshToken,AuthAudience audience,CancellationToken ct) => throw new NotSupportedException();
         public Task RevokeAsync(string refreshToken,AuthAudience audience,CancellationToken ct) => throw new NotSupportedException();
@@ -93,6 +95,43 @@ public sealed class ProfileApiTests
         public Task<CustomerMealDetail?> CustomerMealAsync(Guid mealId,CancellationToken ct)
             =>Task.FromResult<CustomerMealDetail?>(mealId==Owner?new(new(Owner,Owner,Owner,"Synthetic",null,1200,"YER",true),[],true):null);
     }
+    private sealed class AdminCatalog : IAdminCatalogDirectory, ICatalogAdministration, IMealAdministration
+    {
+        private static Task<CatalogWriteResult<CatalogPage<T>>> Page<T>(Guid actor,int offset,T item,bool found=true)
+            =>Task.FromResult(actor!=Owner?new CatalogWriteResult<CatalogPage<T>>(CatalogWriteOutcome.Forbidden):
+                !found?new CatalogWriteResult<CatalogPage<T>>(CatalogWriteOutcome.NotFound):
+                new CatalogWriteResult<CatalogPage<T>>(CatalogWriteOutcome.Success,new([item],offset,false)));
+        private static Task<CatalogWriteResult<T>> Detail<T>(Guid actor,Guid id,T item) where T:class
+            =>Task.FromResult(actor!=Owner?new CatalogWriteResult<T>(CatalogWriteOutcome.Forbidden):
+                id!=Owner?new CatalogWriteResult<T>(CatalogWriteOutcome.NotFound):
+                new CatalogWriteResult<T>(CatalogWriteOutcome.Success,item));
+
+        public Task<CatalogWriteResult<CatalogPage<RestaurantDirectoryItem>>> RestaurantsAsync(Guid actor,string? search,int offset,int size,CancellationToken ct)
+            =>Page(actor,offset,new RestaurantDirectoryItem(Owner,search!,null,"Draft","v1"));
+        public Task<CatalogWriteResult<CatalogPage<CategoryAdminView>>> CategoriesAsync(Guid actor,string? search,int offset,int size,CancellationToken ct)
+            =>Page(actor,offset,new CategoryAdminView(Owner,search!,0,false,"v1"));
+        public Task<CatalogWriteResult<CatalogPage<MenuAdminView>>> MenusAsync(Guid actor,Guid restaurantId,string? search,int offset,int size,CancellationToken ct)
+            =>Page(actor,offset,new MenuAdminView(Owner,restaurantId,"Synthetic",false,"v1"),restaurantId==Owner);
+        public Task<CatalogWriteResult<CatalogPage<MealDirectoryItem>>> MealsAsync(Guid actor,Guid? restaurantId,Guid? categoryId,string? search,int offset,int size,CancellationToken ct)
+            =>Page(actor,offset,new MealDirectoryItem(Owner,restaurantId??Owner,Owner,categoryId??Owner,search!,1200,"YER",false,"v1"));
+        public Task<CatalogWriteResult<RestaurantAdminView>> GetRestaurantAsync(Guid actorId,Guid id,CancellationToken ct)
+            =>Detail(actorId,id,new RestaurantAdminView(id,"Synthetic",null,"Synthetic street","Closed","v1",[new(DayOfWeek.Saturday,1200,120)]));
+        public Task<CatalogWriteResult<CategoryAdminView>> GetCategoryAsync(Guid actorId,Guid id,CancellationToken ct)
+            =>Detail(actorId,id,new CategoryAdminView(id,"Synthetic",0,false,"v1"));
+        public Task<CatalogWriteResult<MenuAdminView>> GetMenuAsync(Guid actor,Guid id,CancellationToken ct)
+            =>Detail(actor,id,new MenuAdminView(id,Owner,"Synthetic",false,"v1"));
+        public Task<CatalogWriteResult<MealAdminView>> GetMealAsync(Guid actor,Guid id,CancellationToken ct)
+            =>Detail(actor,id,new MealAdminView(id,Owner,Owner,"Synthetic",null,1200,"YER",false,"v1",
+                [new(Owner,"Extras",0,1,[new(Owner,"Extra",100,"YER",false)])]));
+        public Task<CatalogWriteResult<RestaurantAdminView>> CreateRestaurantAsync(Guid actorId,RestaurantEdit input,string correlationId,CancellationToken ct)=>throw new NotSupportedException();
+        public Task<CatalogWriteResult<RestaurantAdminView>> UpdateRestaurantAsync(Guid actorId,Guid id,RestaurantEdit input,string version,string correlationId,CancellationToken ct)=>throw new NotSupportedException();
+        public Task<CatalogWriteResult<CategoryAdminView>> CreateCategoryAsync(Guid actorId,CategoryEdit input,string correlationId,CancellationToken ct)=>throw new NotSupportedException();
+        public Task<CatalogWriteResult<CategoryAdminView>> UpdateCategoryAsync(Guid actorId,Guid id,CategoryEdit input,string version,string correlationId,CancellationToken ct)=>throw new NotSupportedException();
+        public Task<CatalogWriteResult<MenuAdminView>> CreateMenuAsync(Guid actor,Guid restaurantId,string name,bool active,string correlationId,CancellationToken ct)=>throw new NotSupportedException();
+        public Task<CatalogWriteResult<MenuAdminView>> UpdateMenuAsync(Guid actor,Guid id,string name,bool active,string version,string correlationId,CancellationToken ct)=>throw new NotSupportedException();
+        public Task<CatalogWriteResult<MealAdminView>> CreateMealAsync(Guid actor,Guid menuId,MealEdit edit,string correlationId,CancellationToken ct)=>throw new NotSupportedException();
+        public Task<CatalogWriteResult<MealAdminView>> UpdateMealAsync(Guid actor,Guid id,MealEdit edit,string version,string correlationId,CancellationToken ct)=>throw new NotSupportedException();
+    }
     private sealed class Factory : WebApplicationFactory<Program>
     {
         protected override IHost CreateHost(IHostBuilder builder)
@@ -106,7 +145,7 @@ public sealed class ProfileApiTests
         }
         protected override void ConfigureWebHost(IWebHostBuilder builder)
         {
-            builder.ConfigureServices(s => { s.AddSingleton<ISessionService,Sessions>(); s.AddSingleton<IProfileService,Profiles>(); s.AddSingleton<IUserPreferences,Preferences>(); s.AddSingleton<ICourierOwnProfile,CourierProfileReader>(); s.AddSingleton<IAccountAdministration,Accounts>(); s.AddSingleton<IAccountDirectoryDetails,DirectoryDetails>(); s.AddSingleton<ICourierReview,ReviewService>(); s.AddSingleton<IPendingCourierRestoration,PendingRestoration>(); s.AddSingleton<ICustomerCatalogReader,CatalogReader>(); });
+            builder.ConfigureServices(s => { s.AddSingleton<ISessionService,Sessions>(); s.AddSingleton<IProfileService,Profiles>(); s.AddSingleton<IUserPreferences,Preferences>(); s.AddSingleton<ICourierOwnProfile,CourierProfileReader>(); s.AddSingleton<IAccountAdministration,Accounts>(); s.AddSingleton<IAccountDirectoryDetails,DirectoryDetails>(); s.AddSingleton<ICourierReview,ReviewService>(); s.AddSingleton<IPendingCourierRestoration,PendingRestoration>(); s.AddSingleton<ICustomerCatalogReader,CatalogReader>(); s.AddSingleton<IAdminCatalogDirectory,AdminCatalog>(); s.AddSingleton<ICatalogAdministration,AdminCatalog>(); s.AddSingleton<IMealAdministration,AdminCatalog>(); });
         }
     }
 
@@ -293,5 +332,48 @@ public sealed class ProfileApiTests
         var detail=Assert.IsType<CustomerMealDetail>(await client.GetFromJsonAsync<CustomerMealDetail>("/api/v1/meals/"+Owner));
         Assert.True(detail.CanSelectRequiredOptions);
         Assert.Equal("YER",detail.Meal.Currency);
+    }
+    [Fact]
+    public async Task AdminCatalogReadRoutesEnforceAudienceAndServicePermission()
+    {
+        await using var factory=new Factory();
+        using var client=factory.CreateClient();
+        string root="/api/v1/admin";
+        string[] routes=["/restaurants","/categories","/restaurants/"+Owner+"/menus","/meals",
+            "/restaurants/"+Owner,"/categories/"+Owner,"/menus/"+Owner,"/meals/"+Owner];
+        foreach(var route in routes)Assert.Equal(HttpStatusCode.Unauthorized,(await client.GetAsync(root+route)).StatusCode);
+        foreach(var token in new[]{"customer-test","courier-test","restricted-admin-test"})
+        {
+            client.DefaultRequestHeaders.Authorization=new("Bearer",token);
+            foreach(var route in routes)
+                Assert.Equal(token=="restricted-admin-test"?HttpStatusCode.Forbidden:HttpStatusCode.Unauthorized,
+                    (await client.GetAsync(root+route)).StatusCode);
+        }
+        client.DefaultRequestHeaders.Authorization=new("Bearer","admin-test");
+        foreach(var route in routes)
+        {
+            using var response=await client.GetAsync(root+route);
+            Assert.Equal(HttpStatusCode.OK,response.StatusCode);
+            Assert.True(response.Headers.CacheControl?.NoStore);
+            if(Array.IndexOf(routes,route)>=4)Assert.Equal("\"v1\"",response.Headers.ETag?.Tag);
+        }
+        Assert.Equal(HttpStatusCode.BadRequest,(await client.GetAsync(root+"/restaurants?offset=-1")).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest,(await client.GetAsync(root+"/categories?pageSize=101")).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest,(await client.GetAsync(root+"/meals?restaurantId=invalid")).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest,(await client.GetAsync(root+"/meals?categoryId="+Guid.Empty)).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest,(await client.GetAsync(root+"/restaurants?q="+new string('a',101))).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound,(await client.GetAsync(root+"/restaurants/"+Guid.NewGuid()+"/menus")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound,(await client.GetAsync(root+"/meals/"+Guid.NewGuid())).StatusCode);
+        var restaurantPage=Assert.IsType<CatalogPage<RestaurantDirectoryItem>>(await client.GetFromJsonAsync<CatalogPage<RestaurantDirectoryItem>>(root+"/restaurants?q=%20meal%20&offset=2"));
+        Assert.Equal(2,restaurantPage.Offset);
+        Assert.Equal("meal",Assert.Single(restaurantPage.Items).Name);
+        var mealPage=Assert.IsType<CatalogPage<MealDirectoryItem>>(await client.GetFromJsonAsync<CatalogPage<MealDirectoryItem>>(root+"/meals?restaurantId="+Owner+"&categoryId="+Owner));
+        Assert.Equal(Owner,Assert.Single(mealPage.Items).RestaurantId);
+        Assert.Equal(Owner,Assert.Single(mealPage.Items).CategoryId);
+        var restaurant=Assert.IsType<RestaurantAdminView>(await client.GetFromJsonAsync<RestaurantAdminView>(root+"/restaurants/"+Owner));
+        Assert.Equal(DayOfWeek.Saturday,Assert.Single(restaurant.Hours).Day);
+        var meal=Assert.IsType<MealAdminView>(await client.GetFromJsonAsync<MealAdminView>(root+"/meals/"+Owner));
+        Assert.False(Assert.Single(Assert.Single(meal.Groups).Options).IsAvailable);
+        Assert.Equal(HttpStatusCode.MethodNotAllowed,(await client.PostAsJsonAsync(root+"/restaurants",new {name="Synthetic"})).StatusCode);
     }
 }

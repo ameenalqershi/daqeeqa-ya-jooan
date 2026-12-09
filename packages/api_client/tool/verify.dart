@@ -96,6 +96,27 @@ Future<void> main() async {
       final detail = await api.getMeal('synthetic-access','synthetic');
       check(detail.canSelectRequiredOptions && transport.last!.path=='/api/v1/meals/synthetic');
     }
+    if (consumer == 'admin') {
+      transport.response = const ApiResponse(200, '{"items":[{"id":"synthetic","name":"Synthetic","address":null,"status":"Draft","version":"v1"}],"offset":2,"hasMore":false}');
+      final restaurants = await api.listAdminRestaurants('synthetic-access',q:'مطعم %',offset:2);
+      check(restaurants.items.single.status=='Draft' && transport.last!.queryParameters['q']=='مطعم %' && transport.last!.queryParameters['offset']=='2');
+      transport.response = const ApiResponse(200, '{"items":[{"id":"synthetic","name":"Synthetic","sortOrder":0,"isActive":false,"version":"v1"}],"offset":0,"hasMore":false}');
+      check(!(await api.listAdminCategories('synthetic-access')).items.single.isActive);
+      transport.response = const ApiResponse(200, '{"items":[{"id":"m","restaurantId":"r","name":"Synthetic","isActive":false,"version":"v1"}],"offset":0,"hasMore":false}');
+      check((await api.listAdminRestaurantMenus('synthetic-access','r')).items.single.restaurantId=='r');
+      check(transport.last!.path=='/api/v1/admin/restaurants/r/menus');
+      transport.response = const ApiResponse(200, '{"items":[{"id":"m","restaurantId":"r","menuId":"menu","categoryId":"c","name":"Synthetic","amountMinor":1200,"currency":"YER","isAvailable":false,"version":"v1"}],"offset":0,"hasMore":false}');
+      final meals=await api.listAdminMeals('synthetic-access',restaurantId:'r',categoryId:'c');
+      check(meals.items.single.amountMinor==1200 && transport.last!.queryParameters['restaurantId']=='r' && transport.last!.queryParameters['categoryId']=='c');
+      transport.response = const ApiResponse(200, '{"id":"r","name":"Synthetic","phone":null,"address":null,"status":"Closed","version":"v1","hours":[{"day":6,"startMinute":1200,"endMinute":120}]}');
+      check((await api.getAdminRestaurant('synthetic-access','r')).hours.single.day==6);
+      transport.response = const ApiResponse(200, '{"id":"c","name":"Synthetic","sortOrder":0,"isActive":false,"version":"v1"}');
+      check((await api.getAdminCategory('synthetic-access','c')).version=='v1');
+      transport.response = const ApiResponse(200, '{"id":"menu","restaurantId":"r","name":"Synthetic","isActive":false,"version":"v1"}');
+      check((await api.getAdminMenu('synthetic-access','menu')).restaurantId=='r');
+      transport.response = const ApiResponse(200, '{"id":"m","menuId":"menu","categoryId":"c","name":"Synthetic","description":null,"amountMinor":1200,"currency":"YER","isAvailable":false,"version":"v1","groups":[]}');
+      check((await api.getAdminMeal('synthetic-access','m')).version=='v1' && transport.last!.path=='/api/v1/admin/meals/m');
+    }
     print('$consumer consumer probe passed');
   }
   check(Money.fromJson({'amountMinor': 9000000000, 'currency':'YER'}).amountMinor == 9000000000);
