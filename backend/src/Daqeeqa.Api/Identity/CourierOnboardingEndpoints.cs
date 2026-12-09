@@ -8,6 +8,8 @@ namespace Daqeeqa.Api.Identity;
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record ReviewCourierRequest(string Decision,string? IdentityNumber);
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+public sealed record ReopenCourierReviewRequest([property:JsonRequired]bool Reopen);
+[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record CourierEnrollmentRequest(string Phone);
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record CompleteCourierEnrollmentRequest(Guid ChallengeId,string Code,string Password);
@@ -31,6 +33,16 @@ public static class CourierOnboardingEndpoints
             if(header.Count!=1||v.Length is <3 or >64||v[0]!='"'||v[^1]!='"'||v[1..^1].Contains('"'))return Results.BadRequest();
             return ReviewResult(ctx,await service.ReviewAsync(actor,id,input.Decision,input.IdentityNumber,v[1..^1],ctx.TraceIdentifier,ct));
         }).WithName("reviewCourierIdentity");
+        admin.MapPatch("/{id:guid}/review/reopen",async (Guid id,ReopenCourierReviewRequest input,HttpContext ctx,ICourierReview service,CancellationToken ct)=>
+        {
+            if(!Guid.TryParse(ctx.User.FindFirstValue(ClaimTypes.NameIdentifier),out var actor))return Results.Unauthorized();
+            if(!input.Reopen)return Results.BadRequest();
+            var header=ctx.Request.Headers.IfMatch;
+            if(header.Count==0)return Results.StatusCode(428);
+            var v=header.ToString();
+            if(header.Count!=1||v.Length is <3 or >64||v[0]!='"'||v[^1]!='"'||v[1..^1].Contains('"'))return Results.BadRequest();
+            return ReviewResult(ctx,await service.ReopenAsync(actor,id,v[1..^1],ctx.TraceIdentifier,ct));
+        }).WithName("reopenCourierReview");
         var enroll=app.MapGroup("/api/v1/auth/courier/enrollment").RequireRateLimiting("authentication");
         enroll.MapPost("/request",async (CourierEnrollmentRequest input,HttpContext ctx,CancellationToken ct)=>
         {

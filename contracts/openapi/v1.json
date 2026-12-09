@@ -1211,6 +1211,70 @@
           }
         }
       }
+    },
+    "/api/v1/admin/couriers/{id}/review/reopen": {
+      "patch": {
+        "operationId": "reopenCourierReview",
+        "summary": "Reopen a rejected pending courier identity attestation; does not approve or activate the account",
+        "security": [
+          {
+            "BearerAccess": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/IfMatch"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReopenCourierReviewRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "headers": {
+              "ETag": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CourierReview"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Problem details",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -2028,6 +2092,18 @@
             "items": {
               "type": "string"
             }
+          }
+        }
+      },
+      "ReopenCourierReviewRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "reopen"
+        ],
+        "properties": {
+          "reopen": {
+            "type": "boolean"
           }
         }
       }
