@@ -23,6 +23,18 @@ public static class AccountAdministrationEndpoints
             => List(ctx,service,AccountGroup.Couriers,offset,pageSize,ct)).WithName("listCourierAccounts");
         group.MapGet("/staff/{id:guid}",(Guid id,HttpContext ctx,IAccountDirectoryDetails service,CancellationToken ct)
             => Detail(id,ctx,service,AccountGroup.Staff,ct)).WithName("getStaffAccount");
+        group.MapGet("/customers/search",async (HttpContext ctx,ICustomerDirectorySearch service,CancellationToken ct,string q="",int offset=0,int pageSize=50)=>
+        {
+            if(!Guid.TryParse(ctx.User.FindFirstValue(ClaimTypes.NameIdentifier),out var actor))return Results.Unauthorized();
+            if(!CustomerDirectorySearchRules.TryNormalize(q,out var term)||offset is <0 or >100000||pageSize is <1 or >100)
+                return Results.BadRequest();
+            var result=await service.SearchAsync(actor,term,offset,pageSize,ct);
+            return result is {Outcome:AccountOutcome.Success,Page:{ } page}?Results.Ok(page):result.Outcome switch
+            {
+                AccountOutcome.Invalid=>Results.BadRequest(),AccountOutcome.Forbidden=>Results.StatusCode(403),
+                _=>Results.StatusCode(500)
+            };
+        }).WithName("searchCustomerAccounts");
         group.MapGet("/customers/{id:guid}",(Guid id,HttpContext ctx,IAccountDirectoryDetails service,CancellationToken ct)
             => Detail(id,ctx,service,AccountGroup.Customers,ct)).WithName("getCustomerAccount");
         group.MapPatch("/couriers/{id:guid}/restore-pending",async (Guid id,RestorePendingCourierRequest input,HttpContext ctx,

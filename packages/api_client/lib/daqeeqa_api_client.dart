@@ -1743,4 +1743,15 @@ final class DaqeeqaApiClient {
     }
     return AdminMealDetail.fromJson(jsonDecode(response.body) as Map<String, dynamic>);
   }
+  Future<AccountPage> searchCustomerAccounts(String accessToken, {String q = '', int offset = 0, int pageSize = 50}) async {
+    final authorized = transport;
+    if (authorized is! ApiAuthorizedTransport) { throw StateError('Transport does not support authenticated requests'); }
+    final response = await authorized.authorizedGet(baseUri.resolve('/api/v1/admin/customers/search').replace(queryParameters: {'q': q.toString(), 'offset': offset.toString(), 'pageSize': pageSize.toString()}), accessToken);
+    if (response.statusCode != 200) {
+      ApiProblem? problem;
+      try { problem = ApiProblem.fromJson(jsonDecode(response.body) as Map<String, dynamic>); } catch (_) { /* Non-contract gateway response. */ }
+      throw ApiException(response.statusCode, problem);
+    }
+    return AccountPage.fromJson(jsonDecode(response.body) as Map<String, dynamic>);
+  }
 }

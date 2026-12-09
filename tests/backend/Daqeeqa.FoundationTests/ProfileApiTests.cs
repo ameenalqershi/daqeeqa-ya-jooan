@@ -132,6 +132,12 @@ public sealed class ProfileApiTests
         public Task<CatalogWriteResult<MealAdminView>> CreateMealAsync(Guid actor,Guid menuId,MealEdit edit,string correlationId,CancellationToken ct)=>throw new NotSupportedException();
         public Task<CatalogWriteResult<MealAdminView>> UpdateMealAsync(Guid actor,Guid id,MealEdit edit,string version,string correlationId,CancellationToken ct)=>throw new NotSupportedException();
     }
+    private sealed class CustomerSearch:ICustomerDirectorySearch
+    {
+        public Task<CustomerDirectorySearchResult> SearchAsync(Guid actorId,string? search,int offset,int pageSize,CancellationToken ct)
+            =>Task.FromResult(search=="denied"?new CustomerDirectorySearchResult(AccountOutcome.Forbidden):
+                new CustomerDirectorySearchResult(AccountOutcome.Success,new([new(Owner,search!,"+967*****3456","Active","v1")],offset,false)));
+    }
     private sealed class Factory : WebApplicationFactory<Program>
     {
         protected override IHost CreateHost(IHostBuilder builder)
@@ -145,7 +151,7 @@ public sealed class ProfileApiTests
         }
         protected override void ConfigureWebHost(IWebHostBuilder builder)
         {
-            builder.ConfigureServices(s => { s.AddSingleton<ISessionService,Sessions>(); s.AddSingleton<IProfileService,Profiles>(); s.AddSingleton<IUserPreferences,Preferences>(); s.AddSingleton<ICourierOwnProfile,CourierProfileReader>(); s.AddSingleton<IAccountAdministration,Accounts>(); s.AddSingleton<IAccountDirectoryDetails,DirectoryDetails>(); s.AddSingleton<ICourierReview,ReviewService>(); s.AddSingleton<IPendingCourierRestoration,PendingRestoration>(); s.AddSingleton<ICustomerCatalogReader,CatalogReader>(); s.AddSingleton<IAdminCatalogDirectory,AdminCatalog>(); s.AddSingleton<ICatalogAdministration,AdminCatalog>(); s.AddSingleton<IMealAdministration,AdminCatalog>(); });
+            builder.ConfigureServices(s => { s.AddSingleton<ISessionService,Sessions>(); s.AddSingleton<IProfileService,Profiles>(); s.AddSingleton<IUserPreferences,Preferences>(); s.AddSingleton<ICourierOwnProfile,CourierProfileReader>(); s.AddSingleton<IAccountAdministration,Accounts>(); s.AddSingleton<IAccountDirectoryDetails,DirectoryDetails>(); s.AddSingleton<ICourierReview,ReviewService>(); s.AddSingleton<IPendingCourierRestoration,PendingRestoration>(); s.AddSingleton<ICustomerCatalogReader,CatalogReader>(); s.AddSingleton<ICustomerDirectorySearch,CustomerSearch>(); s.AddSingleton<IAdminCatalogDirectory,AdminCatalog>(); s.AddSingleton<ICatalogAdministration,AdminCatalog>(); s.AddSingleton<IMealAdministration,AdminCatalog>(); });
         }
     }
 
@@ -378,5 +384,25 @@ public sealed class ProfileApiTests
         var meal=Assert.IsType<MealAdminView>(await client.GetFromJsonAsync<MealAdminView>(root+"/meals/"+Owner));
         Assert.False(Assert.Single(Assert.Single(meal.Groups).Options).IsAvailable);
         Assert.Equal(HttpStatusCode.MethodNotAllowed,(await client.PostAsJsonAsync(root+"/restaurants",new {name="Synthetic"})).StatusCode);
+    }
+    [Fact]
+    public async Task CustomerSearchUsesAdminAudienceAndMaskedResults()
+    {
+        await using var factory=new Factory();
+        using var client=factory.CreateClient();
+        const string path="/api/v1/admin/customers/search";
+        Assert.Equal(HttpStatusCode.Unauthorized,(await client.GetAsync(path+"?q=name")).StatusCode);
+        client.DefaultRequestHeaders.Authorization=new("Bearer","customer-test");
+        Assert.Equal(HttpStatusCode.Unauthorized,(await client.GetAsync(path+"?q=name")).StatusCode);
+        client.DefaultRequestHeaders.Authorization=new("Bearer","courier-test");
+        Assert.Equal(HttpStatusCode.Unauthorized,(await client.GetAsync(path+"?q=name")).StatusCode);
+        client.DefaultRequestHeaders.Authorization=new("Bearer","admin-test");
+        Assert.Equal(HttpStatusCode.Forbidden,(await client.GetAsync(path+"?q=denied")).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest,(await client.GetAsync(path)).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest,(await client.GetAsync(path+"?q=name&pageSize=101")).StatusCode);
+        var result=Assert.IsType<AccountPage>(await client.GetFromJsonAsync<AccountPage>(path+"?q=%20"+Uri.EscapeDataString("محمد")+"%20&offset=2"));
+        Assert.Equal(2,result.Offset);
+        Assert.Equal("محمد",Assert.Single(result.Items).Name);
+        Assert.Equal("+967*****3456",Assert.Single(result.Items).MaskedPhone);
     }
 }
