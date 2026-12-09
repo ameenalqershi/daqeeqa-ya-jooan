@@ -20,4 +20,15 @@ public sealed class CourierReviewPolicyTests
     [InlineData("Blocked","Pending",false,false)]
     public void DecisionRequiresPendingReviewAndAccount(string account,string review,bool credential,bool expected)
         =>Assert.Equal(expected,CourierReviewPolicy.CanDecide(account,review,credential));
+    [Theory]
+    [InlineData("Blocked","Pending",false,true,true)]
+    [InlineData("Blocked","Approved",false,true,true)]
+    [InlineData("Blocked","Rejected",false,true,true)]
+    [InlineData("Blocked","Approved",true,true,false)]
+    [InlineData("Blocked","Pending",false,false,false)]
+    [InlineData("Active","Pending",false,true,false)]
+    [InlineData("Pending","Rejected",false,true,false)]
+    [InlineData("Blocked",null,false,true,false)]
+    public void RestorePendingNeverActivatesOrChangesAnEnrolledAccount(string account,string? review,bool credential,bool courierOnly,bool expected)
+        =>Assert.Equal(expected,CourierReviewPolicy.CanRestorePending(account,review,credential,courierOnly));
 }

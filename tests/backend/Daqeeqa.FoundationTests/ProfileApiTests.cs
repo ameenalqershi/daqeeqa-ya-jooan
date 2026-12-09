@@ -72,6 +72,12 @@ public sealed class ProfileApiTests
             =>Task.FromResult(version!="v1"?new CourierReviewResult(AccountOutcome.Conflict):
                 new CourierReviewResult(AccountOutcome.Success,new(userId,"Synthetic","motorcycle","****23","Pending","Pending","v2")));
     }
+    private sealed class PendingRestoration : IPendingCourierRestoration
+    {
+        public Task<AccountResult> RestorePendingAsync(Guid actorId,Guid targetId,string version,string correlationId,CancellationToken ct)
+            =>Task.FromResult(version!="v1"?new AccountResult(AccountOutcome.Conflict):
+                new AccountResult(AccountOutcome.Success,new(targetId,"Synthetic","+967*****3456","Pending","v2")));
+    }
     private sealed class Factory : WebApplicationFactory<Program>
     {
         protected override IHost CreateHost(IHostBuilder builder)
@@ -85,7 +91,7 @@ public sealed class ProfileApiTests
         }
         protected override void ConfigureWebHost(IWebHostBuilder builder)
         {
-            builder.ConfigureServices(s => { s.AddSingleton<ISessionService,Sessions>(); s.AddSingleton<IProfileService,Profiles>(); s.AddSingleton<IUserPreferences,Preferences>(); s.AddSingleton<ICourierOwnProfile,CourierProfileReader>(); s.AddSingleton<IAccountAdministration,Accounts>(); s.AddSingleton<IAccountDirectoryDetails,DirectoryDetails>(); s.AddSingleton<ICourierReview,ReviewService>(); });
+            builder.ConfigureServices(s => { s.AddSingleton<ISessionService,Sessions>(); s.AddSingleton<IProfileService,Profiles>(); s.AddSingleton<IUserPreferences,Preferences>(); s.AddSingleton<ICourierOwnProfile,CourierProfileReader>(); s.AddSingleton<IAccountAdministration,Accounts>(); s.AddSingleton<IAccountDirectoryDetails,DirectoryDetails>(); s.AddSingleton<ICourierReview,ReviewService>(); s.AddSingleton<IPendingCourierRestoration,PendingRestoration>(); });
         }
     }
 
@@ -223,5 +229,26 @@ public sealed class ProfileApiTests
         client.DefaultRequestHeaders.IfMatch.Clear();
         client.DefaultRequestHeaders.IfMatch.ParseAdd("\"stale\"");
         Assert.Equal(HttpStatusCode.PreconditionFailed,(await client.PatchAsJsonAsync(path,new {reopen=true})).StatusCode);
+    }
+    [Fact]
+    public async Task PendingRestorationRequiresAdminAndExplicitConfirmation()
+    {
+        await using var factory=new Factory();
+        using var client=factory.CreateClient();
+        var path="/api/v1/admin/couriers/"+Owner.ToString("D")+"/restore-pending";
+        Assert.Equal(HttpStatusCode.Unauthorized,(await client.PatchAsJsonAsync(path,new {restore=true})).StatusCode);
+        client.DefaultRequestHeaders.Authorization=new("Bearer","courier-test");
+        Assert.Equal(HttpStatusCode.Unauthorized,(await client.PatchAsJsonAsync(path,new {restore=true})).StatusCode);
+        client.DefaultRequestHeaders.Authorization=new("Bearer","admin-test");
+        Assert.Equal((HttpStatusCode)428,(await client.PatchAsJsonAsync(path,new {restore=true})).StatusCode);
+        client.DefaultRequestHeaders.IfMatch.ParseAdd("\"v1\"");
+        Assert.Equal(HttpStatusCode.BadRequest,(await client.PatchAsJsonAsync(path,new {restore=false})).StatusCode);
+        var result=await client.PatchAsJsonAsync(path,new {restore=true});
+        Assert.Equal(HttpStatusCode.OK,result.StatusCode);
+        Assert.Equal("Pending",(await result.Content.ReadFromJsonAsync<AccountSummary>())!.Status);
+        Assert.Equal("\"v2\"",result.Headers.ETag?.Tag);
+        client.DefaultRequestHeaders.IfMatch.Clear();
+        client.DefaultRequestHeaders.IfMatch.ParseAdd("\"stale\"");
+        Assert.Equal(HttpStatusCode.PreconditionFailed,(await client.PatchAsJsonAsync(path,new {restore=true})).StatusCode);
     }
 }

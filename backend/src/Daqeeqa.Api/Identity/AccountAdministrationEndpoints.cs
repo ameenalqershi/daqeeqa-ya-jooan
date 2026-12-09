@@ -7,6 +7,9 @@ namespace Daqeeqa.Api.Identity;
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record SetAccountStatusRequest([property:JsonRequired] string Status);
 
+[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+public sealed record RestorePendingCourierRequest([property:JsonRequired]bool Restore);
+
 public static class AccountAdministrationEndpoints
 {
     public static void MapAccountAdministration(this WebApplication app)
@@ -22,6 +25,28 @@ public static class AccountAdministrationEndpoints
             => Detail(id,ctx,service,AccountGroup.Staff,ct)).WithName("getStaffAccount");
         group.MapGet("/customers/{id:guid}",(Guid id,HttpContext ctx,IAccountDirectoryDetails service,CancellationToken ct)
             => Detail(id,ctx,service,AccountGroup.Customers,ct)).WithName("getCustomerAccount");
+        group.MapPatch("/couriers/{id:guid}/restore-pending",async (Guid id,RestorePendingCourierRequest input,HttpContext ctx,
+            IPendingCourierRestoration service,CancellationToken ct)=>
+        {
+            if(!Guid.TryParse(ctx.User.FindFirstValue(ClaimTypes.NameIdentifier),out var actor))return Results.Unauthorized();
+            if(!input.Restore)return Results.BadRequest();
+            var header=ctx.Request.Headers.IfMatch;
+            if(header.Count==0)return Results.StatusCode(428);
+            var value=header.ToString();
+            if(header.Count!=1||value.Length is <3 or >64||value[0]!='"'||value[^1]!='"'||value[1..^1].Contains('"'))return Results.BadRequest();
+            var result=await service.RestorePendingAsync(actor,id,value[1..^1],ctx.TraceIdentifier,ct);
+            if(result is {Outcome:AccountOutcome.Success,Account:{ } account})
+            {
+                ctx.Response.Headers.ETag=string.Concat('"',account.Version,'"');
+                return Results.Ok(account);
+            }
+            return result.Outcome switch
+            {
+                AccountOutcome.Invalid=>Results.BadRequest(),AccountOutcome.Forbidden=>Results.StatusCode(403),
+                AccountOutcome.NotFound=>Results.NotFound(),AccountOutcome.Conflict=>Results.StatusCode(412),
+                _=>Results.StatusCode(500)
+            };
+        }).WithName("restorePendingCourier");
         group.MapPatch("/accounts/{id:guid}/status",async (Guid id,SetAccountStatusRequest input,HttpContext ctx,
             IAccountAdministration service,CancellationToken ct)=>
         {

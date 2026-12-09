@@ -1275,6 +1275,70 @@
           }
         }
       }
+    },
+    "/api/v1/admin/couriers/{id}/restore-pending": {
+      "patch": {
+        "operationId": "restorePendingCourier",
+        "summary": "Restore a blocked unenrolled courier to pending without activating the account",
+        "security": [
+          {
+            "BearerAccess": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/IfMatch"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RestorePendingCourierRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "headers": {
+              "ETag": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountSummary"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Problem details",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -2103,6 +2167,18 @@
         ],
         "properties": {
           "reopen": {
+            "type": "boolean"
+          }
+        }
+      },
+      "RestorePendingCourierRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "restore"
+        ],
+        "properties": {
+          "restore": {
             "type": "boolean"
           }
         }
