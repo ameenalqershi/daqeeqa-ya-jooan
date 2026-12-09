@@ -2,7 +2,7 @@ using Daqeeqa.Domain.Identity;
 namespace Daqeeqa.Application.Identity;
 
 public enum AccountGroup { Staff, Customers, Couriers }
-public enum AccountOutcome { Success, Invalid, Forbidden, NotFound, Conflict, LastAdministrator }
+public enum AccountOutcome { Success, Invalid, Forbidden, NotFound, Conflict, LastAdministrator, Unavailable }
 public sealed record AccountSummary(Guid Id,string Name,string MaskedPhone,string Status,string Version);
 public sealed record AccountPage(IReadOnlyList<AccountSummary> Items,int Offset,bool HasMore);
 public sealed record AccountResult(AccountOutcome Outcome,AccountSummary? Account = null);

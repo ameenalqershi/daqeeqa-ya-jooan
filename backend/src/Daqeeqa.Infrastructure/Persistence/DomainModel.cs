@@ -115,6 +115,8 @@ internal static class DomainModel
             e.Property(x => x.Version).IsRowVersion();
             e.Property(x => x.VehicleType).HasMaxLength(64).IsRequired();
             e.Property(x => x.Status).HasMaxLength(32).IsRequired();
+            e.Property(x => x.ProtectedIdentityNumber).HasMaxLength(256);
+            e.Property(x => x.MaskedIdentityNumber).HasMaxLength(32);
 
             e.HasOne<User>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Restrict);
             e.HasIndex(x => x.UserId).IsUnique();

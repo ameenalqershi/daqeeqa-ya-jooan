@@ -11,6 +11,7 @@ public static class StaffAccessPolicy
     public const string Administrator = "administrator";
     public const string Supervisor = "supervisor";
     public const string Accountant = "accountant";
+    public const string Support = "support";
 
     public static bool Allows(string? status, IEnumerable<string> roles, StaffPermission permission)
     {
@@ -23,6 +24,7 @@ public static class StaffAccessPolicy
             StaffPermission.ReadCustomers or StaffPermission.ReadCouriers or StaffPermission.ManageCouriers
                 => granted.Contains(Supervisor),
             StaffPermission.ReadFinance => granted.Contains(Accountant),
+            // Support permissions will be assigned in the support module; no directory access by default.
             _ => false
         };
     }

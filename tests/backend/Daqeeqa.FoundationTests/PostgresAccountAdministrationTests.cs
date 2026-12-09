@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Configuration;
 using Daqeeqa.Application.Identity;
 using Daqeeqa.Application.Time;
 using Daqeeqa.Domain.Identity;
@@ -97,5 +98,70 @@ public sealed class PostgresAccountAdministrationTests
         var survivor=results[0].Outcome==AccountOutcome.Success?adminA:adminB;
         var survivorVersion=survivor==adminA?aVersion:bVersion;
         Assert.Equal(AccountOutcome.LastAdministrator,(await Block(survivor,survivor,survivorVersion)).Outcome);
+    }
+    [Fact]
+    public async Task ProvisioningUsesExplicitRolesAndPendingCourierIdentity()
+    {
+        Guid actor;
+        await using(var db=Db())
+        {
+            await db.Database.MigrateAsync();
+            actor=(await AddUser(db,"admin","administrator")).Id;
+        }
+        try
+        {
+            var config=new Microsoft.Extensions.Configuration.ConfigurationBuilder()
+                .AddInMemoryCollection(new Dictionary<string,string?>{
+                    ["Identity:DocumentEncryptionKey"]=Convert.ToBase64String(System.Security.Cryptography.RandomNumberGenerator.GetBytes(32))
+                }).Build();
+            string Phone()=>"+9677"+System.Security.Cryptography.RandomNumberGenerator.GetInt32(100000000).ToString("D8",System.Globalization.CultureInfo.InvariantCulture);
+            var staffPhone=Phone();var courierPhone=Phone();
+            Guid staffId;
+            string version;
+            await using(var db=Db())
+            {
+                var service=new PostgresStaffProvisioning(db,new Clock(),new PostgresStaffPermissionService(db),config);
+                var created=await service.CreateAsync(actor,new("Synthetic",staffPhone,null,"Synthetic-only-123","supervisor",null),"staff-provision",default);
+                var staff=Assert.IsType<AccountSummary>(created.Account);
+                staffId=staff.Id;version=staff.Version;
+                Assert.Equal(AccountOutcome.Success,created.Outcome);
+                Assert.Equal("Active",staff.Status);
+                Assert.NotEqual(staffPhone,staff.MaskedPhone);
+                Assert.Equal(AccountOutcome.Conflict,(await service.CreateAsync(actor,new("Duplicate",staffPhone,null,"Synthetic-only-123","accountant",null),"duplicate",default)).Outcome);
+                Assert.True(await new PostgresStaffPermissionService(db).AllowsAsync(staffId,StaffPermission.ManageCouriers,default));
+            }
+            await using(var db=Db())
+            {
+                var service=new PostgresStaffProvisioning(db,new Clock(),new PostgresStaffPermissionService(db),config);
+                Assert.Equal(AccountOutcome.Forbidden,(await service.CreateAsync(staffId,new("Synthetic",Phone(),null,"Synthetic-only-123","administrator",null),"denied",default)).Outcome);
+                var result=await service.ChangeRoleAsync(actor,staffId,"support",version,"role-change",default);
+                Assert.Equal(AccountOutcome.Success,result.Outcome);
+                Assert.NotEqual(version,result.Account!.Version);
+                Assert.False(await new PostgresStaffPermissionService(db).AllowsAsync(staffId,StaffPermission.ManageCouriers,default));
+                Assert.Equal(AccountOutcome.Conflict,(await service.ChangeRoleAsync(actor,staffId,"accountant",version,"stale",default)).Outcome);
+            }
+            await using(var db=Db())
+            {
+                var service=new PostgresStaffProvisioning(db,new Clock(),new PostgresStaffPermissionService(db),config);
+                var result=await service.CreateAsync(actor,new("Synthetic",courierPhone,null,null,"courier","motorcycle","SYNTHETIC123"),"courier-provision",default);
+                var courier=Assert.IsType<AccountSummary>(result.Account);
+                Assert.Equal("Pending",courier.Status);
+                var profile=await db.Set<CourierProfile>().SingleAsync(c=>c.UserId==courier.Id);
+                Assert.Equal("Pending",profile.Status);
+                Assert.Equal("****23",profile.MaskedIdentityNumber);
+                Assert.NotNull(profile.ProtectedIdentityNumber);
+                Assert.DoesNotContain("SYNTHETIC123",profile.ProtectedIdentityNumber);
+                Assert.Null((await db.Set<User>().SingleAsync(u=>u.Id==courier.Id)).StaffPasswordHash);
+                Assert.Equal(AccountOutcome.Invalid,(await Service(db).SetStatusAsync(actor,courier.Id,"Active",courier.Version,"bypass",default)).Outcome);
+                Assert.Null(await new PostgresSessionService(db,new Clock()).IssueForVerifiedUserAsync(courier.Id,AuthAudience.Courier,default));
+                Assert.Equal(3,await db.Set<AuditEntry>().CountAsync(a=>a.ActorId==actor));
+            }
+        }
+        finally
+        {
+            // Remove only this synthetic administrator from the active fixture population.
+            await using var db=Db();
+            await db.Set<User>().Where(u=>u.Id==actor).ExecuteUpdateAsync(s=>s.SetProperty(u=>u.Status,"Blocked"));
+        }
     }
 }

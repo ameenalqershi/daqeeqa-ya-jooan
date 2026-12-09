@@ -403,6 +403,71 @@ final class SetAccountStatusRequest {
 }
 
 
+final class CreateStaffRequest {
+  final String name;
+  final String phone;
+  final String? email;
+  final String password;
+  final String role;
+  const CreateStaffRequest({required this.name, required this.phone, this.email, required this.password, required this.role});
+  factory CreateStaffRequest.fromJson(Map<String, dynamic> json) {
+    if (!["administrator","supervisor","accountant","support"].contains(json['role'])) { throw FormatException('Invalid role'); }
+    return CreateStaffRequest(
+      name: json['name'] as String,
+      phone: json['phone'] as String,
+      email: json['email'] == null ? null : json['email'] as String,
+      password: json['password'] as String,
+      role: json['role'] as String,
+    );
+  }
+  Map<String, dynamic> toJson() => {
+    'name': name,
+    'phone': phone,
+    'email': email == null ? null : email!,
+    'password': password,
+    'role': role,
+  };
+}
+
+
+final class CreateCourierRequest {
+  final String name;
+  final String phone;
+  final String vehicleType;
+  final String identityNumber;
+  const CreateCourierRequest({required this.name, required this.phone, required this.vehicleType, required this.identityNumber});
+  factory CreateCourierRequest.fromJson(Map<String, dynamic> json) {
+    return CreateCourierRequest(
+      name: json['name'] as String,
+      phone: json['phone'] as String,
+      vehicleType: json['vehicleType'] as String,
+      identityNumber: json['identityNumber'] as String,
+    );
+  }
+  Map<String, dynamic> toJson() => {
+    'name': name,
+    'phone': phone,
+    'vehicleType': vehicleType,
+    'identityNumber': identityNumber,
+  };
+}
+
+
+final class ChangeStaffRoleRequest {
+  final String role;
+  const ChangeStaffRoleRequest({required this.role});
+  factory ChangeStaffRoleRequest.fromJson(Map<String, dynamic> json) {
+    if (!["administrator","supervisor","accountant","support"].contains(json['role'])) { throw FormatException('Invalid role'); }
+    return ChangeStaffRoleRequest(
+      role: json['role'] as String,
+    );
+  }
+  Map<String, dynamic> toJson() => {
+    'role': role,
+  };
+}
+
+
 final class ApiResponse {
   final int statusCode;
   final String body;
@@ -418,7 +483,10 @@ abstract interface class ApiAuthorizedTransport implements ApiTransport {
   Future<ApiResponse> authorizedGet(Uri uri, String accessToken);
   Future<ApiResponse> authorizedPatch(Uri uri, String accessToken, String ifMatch, Map<String, dynamic> body);
 }
-final class IoTransport implements ApiPostTransport, ApiAuthorizedTransport {
+abstract interface class ApiAuthorizedPostTransport implements ApiAuthorizedTransport {
+  Future<ApiResponse> authorizedPost(Uri uri, String accessToken, Map<String, dynamic> body);
+}
+final class IoTransport implements ApiPostTransport, ApiAuthorizedPostTransport {
   final HttpClient _client;
   IoTransport(this._client);
   @override
@@ -428,6 +496,9 @@ final class IoTransport implements ApiPostTransport, ApiAuthorizedTransport {
     final response = await request.close();
     return ApiResponse(response.statusCode, await utf8.decoder.bind(response).join());
   }
+  @override
+  Future<ApiResponse> authorizedPost(Uri uri, String accessToken, Map<String, dynamic> body) =>
+      _authorized('POST', uri, accessToken, body: body);
   @override
   Future<ApiResponse> authorizedGet(Uri uri, String accessToken) =>
       _authorized('GET', uri, accessToken);
@@ -587,6 +658,18 @@ final class DaqeeqaApiClient {
     }
     return AccountPage.fromJson(jsonDecode(response.body) as Map<String, dynamic>);
   }
+  Future<AccountSummary> createStaffAccount(CreateStaffRequest input, String accessToken) async {
+    final authorized = transport;
+    if (authorized is! ApiAuthorizedTransport) { throw StateError('Transport does not support authenticated requests'); }
+    if (authorized is! ApiAuthorizedPostTransport) { throw StateError('Transport does not support authenticated POST'); }
+    final response = await authorized.authorizedPost(baseUri.resolve('/api/v1/admin/staff'), accessToken, input.toJson());
+    if (response.statusCode != 200) {
+      ApiProblem? problem;
+      try { problem = ApiProblem.fromJson(jsonDecode(response.body) as Map<String, dynamic>); } catch (_) { /* Non-contract gateway response. */ }
+      throw ApiException(response.statusCode, problem);
+    }
+    return AccountSummary.fromJson(jsonDecode(response.body) as Map<String, dynamic>);
+  }
   Future<AccountPage> listCustomerAccounts(String accessToken, {int offset = 0, int pageSize = 50}) async {
     final authorized = transport;
     if (authorized is! ApiAuthorizedTransport) { throw StateError('Transport does not support authenticated requests'); }
@@ -609,10 +692,33 @@ final class DaqeeqaApiClient {
     }
     return AccountPage.fromJson(jsonDecode(response.body) as Map<String, dynamic>);
   }
+  Future<AccountSummary> createCourierAccount(CreateCourierRequest input, String accessToken) async {
+    final authorized = transport;
+    if (authorized is! ApiAuthorizedTransport) { throw StateError('Transport does not support authenticated requests'); }
+    if (authorized is! ApiAuthorizedPostTransport) { throw StateError('Transport does not support authenticated POST'); }
+    final response = await authorized.authorizedPost(baseUri.resolve('/api/v1/admin/couriers'), accessToken, input.toJson());
+    if (response.statusCode != 200) {
+      ApiProblem? problem;
+      try { problem = ApiProblem.fromJson(jsonDecode(response.body) as Map<String, dynamic>); } catch (_) { /* Non-contract gateway response. */ }
+      throw ApiException(response.statusCode, problem);
+    }
+    return AccountSummary.fromJson(jsonDecode(response.body) as Map<String, dynamic>);
+  }
   Future<AccountSummary> setAccountStatus(SetAccountStatusRequest input, String accessToken, String id, String ifMatch) async {
     final authorized = transport;
     if (authorized is! ApiAuthorizedTransport) { throw StateError('Transport does not support authenticated requests'); }
     final response = await authorized.authorizedPatch(baseUri.resolve('/api/v1/admin/accounts/${Uri.encodeComponent(id)}/status'), accessToken, ifMatch, input.toJson());
+    if (response.statusCode != 200) {
+      ApiProblem? problem;
+      try { problem = ApiProblem.fromJson(jsonDecode(response.body) as Map<String, dynamic>); } catch (_) { /* Non-contract gateway response. */ }
+      throw ApiException(response.statusCode, problem);
+    }
+    return AccountSummary.fromJson(jsonDecode(response.body) as Map<String, dynamic>);
+  }
+  Future<AccountSummary> changeStaffRole(ChangeStaffRoleRequest input, String accessToken, String id, String ifMatch) async {
+    final authorized = transport;
+    if (authorized is! ApiAuthorizedTransport) { throw StateError('Transport does not support authenticated requests'); }
+    final response = await authorized.authorizedPatch(baseUri.resolve('/api/v1/admin/staff/${Uri.encodeComponent(id)}/role'), accessToken, ifMatch, input.toJson());
     if (response.statusCode != 200) {
       ApiProblem? problem;
       try { problem = ApiProblem.fromJson(jsonDecode(response.body) as Map<String, dynamic>); } catch (_) { /* Non-contract gateway response. */ }

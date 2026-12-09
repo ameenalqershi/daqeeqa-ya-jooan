@@ -1,5 +1,5 @@
 import 'package:daqeeqa_api_client/daqeeqa_api_client.dart';
-class FakeTransport implements ApiPostTransport, ApiAuthorizedTransport {
+class FakeTransport implements ApiPostTransport, ApiAuthorizedPostTransport {
   Uri? last;
   Map<String,dynamic>? body;
   String? token;
@@ -11,6 +11,8 @@ class FakeTransport implements ApiPostTransport, ApiAuthorizedTransport {
   Future<ApiResponse> post(Uri uri, Map<String,dynamic> input) async { last = uri; body = input; return response; }
   @override
   Future<ApiResponse> authorizedGet(Uri uri, String accessToken) async { last = uri; token = accessToken; return response; }
+  @override
+  Future<ApiResponse> authorizedPost(Uri uri, String accessToken, Map<String,dynamic> input) async { last = uri; token = accessToken; body = input; return response; }
   @override
   Future<ApiResponse> authorizedPatch(Uri uri, String accessToken, String ifMatch, Map<String,dynamic> input) async {
     last = uri; token = accessToken; version = ifMatch; body = input; return response;
@@ -47,6 +49,12 @@ Future<void> main() async {
       transport.response = const ApiResponse(200, '{"id":"synthetic","name":"Synthetic","maskedPhone":"+967*****3456","status":"Blocked","version":"v2"}');
       final blocked = await api.setAccountStatus(const SetAccountStatusRequest(status:'Blocked'),'synthetic-access','synthetic','"v1"');
       check(blocked.status == 'Blocked' && transport.last!.path == '/api/v1/admin/accounts/synthetic/status' && transport.version == '"v1"');
+      transport.response = const ApiResponse(200, '{"id":"synthetic","name":"Synthetic","maskedPhone":"+967*****3456","status":"Pending","version":"v3"}');
+      final pending = await api.createCourierAccount(const CreateCourierRequest(name:'Synthetic',phone:'777123456',vehicleType:'motorcycle',identityNumber:'SYNTHETIC123'),'synthetic-access');
+      check(pending.status == 'Pending' && transport.last!.path == '/api/v1/admin/couriers');
+      check(transport.body!['identityNumber'] == 'SYNTHETIC123' && !transport.body!.containsKey('password'));
+      await api.changeStaffRole(const ChangeStaffRoleRequest(role:'support'),'synthetic-access','synthetic','"v3"');
+      check(transport.last!.path == '/api/v1/admin/staff/synthetic/role' && transport.body!['role']=='support');
     }
     print('$consumer consumer probe passed');
   }
