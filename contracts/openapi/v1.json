@@ -2254,6 +2254,63 @@
           }
         ]
       }
+    },
+    "/api/v1/admin/staff/roles": {
+      "get": {
+        "operationId": "listStaffAccountsWithRoles",
+        "summary": "Administrative staff directory with stored subroles (A32)",
+        "security": [
+          {
+            "BearerAccess": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StaffRolePage"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Problem details",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 100000,
+              "default": 0
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 50
+            }
+          }
+        ]
+      }
     }
   },
   "components": {
@@ -3692,6 +3749,29 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/AdminMealDirectoryItem"
+            }
+          },
+          "offset": {
+            "type": "integer"
+          },
+          "hasMore": {
+            "type": "boolean"
+          }
+        }
+      },
+      "StaffRolePage": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "items",
+          "offset",
+          "hasMore"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AccountDirectoryDetail"
             }
           },
           "offset": {

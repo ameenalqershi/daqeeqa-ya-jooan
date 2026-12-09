@@ -101,6 +101,20 @@ public sealed class PostgresAccountAdministrationTests
             Assert.Equal("customer",Assert.Single(customerDetails.Roles));
             var staffDetails=Assert.IsType<AccountDirectoryDetail>((await details.GetAsync(adminA,supervisor,AccountGroup.Staff,default)).Detail);
             Assert.Equal("supervisor",Assert.Single(staffDetails.Roles));
+            var staffDirectory=new PostgresStaffRoleDirectory(db,new PostgresStaffPermissionService(db));
+            var staffPage=Assert.IsType<StaffRolePage>((await staffDirectory.ListAsync(adminA,0,100,default)).Page);
+            Assert.Equal("administrator",Assert.Single(Assert.Single(staffPage.Items,x=>x.Id==adminA).Roles));
+            Assert.Equal("supervisor",Assert.Single(Assert.Single(staffPage.Items,x=>x.Id==supervisor).Roles));
+            Assert.Equal("accountant",Assert.Single(Assert.Single(staffPage.Items,x=>x.Id==accountant).Roles));
+            Assert.DoesNotContain(staffPage.Items,x=>x.Id==customer);
+            foreach(var denied in new[]{supervisor,accountant,customer,Guid.NewGuid()})
+                Assert.Equal(AccountOutcome.Forbidden,(await staffDirectory.ListAsync(denied,0,10,default)).Outcome);
+            var pageOne=Assert.IsType<StaffRolePage>((await staffDirectory.ListAsync(adminA,0,1,default)).Page);
+            var pageTwo=Assert.IsType<StaffRolePage>((await staffDirectory.ListAsync(adminA,1,1,default)).Page);
+            Assert.True(pageOne.HasMore);
+            Assert.NotEqual(Assert.Single(pageOne.Items).Id,Assert.Single(pageTwo.Items).Id);
+            Assert.Equal(AccountOutcome.Invalid,(await staffDirectory.ListAsync(adminA,0,101,default)).Outcome);
+
             Assert.Equal(AccountOutcome.NotFound,(await details.GetAsync(adminA,customer,AccountGroup.Staff,default)).Outcome);
             // Real PostgreSQL role memberships, not a substituted permission service.
             var directory=new PostgresAdminCatalogDirectory(db,new PostgresStaffPermissionService(db));
