@@ -654,6 +654,35 @@ final class CourierOwnProfile {
 }
 
 
+final class AccountDirectoryDetail {
+  final String id;
+  final String name;
+  final String maskedPhone;
+  final String status;
+  final String version;
+  final List<String> roles;
+  const AccountDirectoryDetail({required this.id, required this.name, required this.maskedPhone, required this.status, required this.version, required this.roles});
+  factory AccountDirectoryDetail.fromJson(Map<String, dynamic> json) {
+    return AccountDirectoryDetail(
+      id: json['id'] as String,
+      name: json['name'] as String,
+      maskedPhone: json['maskedPhone'] as String,
+      status: json['status'] as String,
+      version: json['version'] as String,
+      roles: (json['roles'] as List<dynamic>).map((item) => item as String).toList(),
+    );
+  }
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'name': name,
+    'maskedPhone': maskedPhone,
+    'status': status,
+    'version': version,
+    'roles': roles.map((item) => item).toList(),
+  };
+}
+
+
 final class ApiResponse {
   final int statusCode;
   final String body;
@@ -988,5 +1017,27 @@ final class DaqeeqaApiClient {
       throw ApiException(response.statusCode, problem);
     }
     return CourierOwnProfile.fromJson(jsonDecode(response.body) as Map<String, dynamic>);
+  }
+  Future<AccountDirectoryDetail> getStaffAccount(String accessToken, String id) async {
+    final authorized = transport;
+    if (authorized is! ApiAuthorizedTransport) { throw StateError('Transport does not support authenticated requests'); }
+    final response = await authorized.authorizedGet(baseUri.resolve('/api/v1/admin/staff/${Uri.encodeComponent(id)}'), accessToken);
+    if (response.statusCode != 200) {
+      ApiProblem? problem;
+      try { problem = ApiProblem.fromJson(jsonDecode(response.body) as Map<String, dynamic>); } catch (_) { /* Non-contract gateway response. */ }
+      throw ApiException(response.statusCode, problem);
+    }
+    return AccountDirectoryDetail.fromJson(jsonDecode(response.body) as Map<String, dynamic>);
+  }
+  Future<AccountDirectoryDetail> getCustomerAccount(String accessToken, String id) async {
+    final authorized = transport;
+    if (authorized is! ApiAuthorizedTransport) { throw StateError('Transport does not support authenticated requests'); }
+    final response = await authorized.authorizedGet(baseUri.resolve('/api/v1/admin/customers/${Uri.encodeComponent(id)}'), accessToken);
+    if (response.statusCode != 200) {
+      ApiProblem? problem;
+      try { problem = ApiProblem.fromJson(jsonDecode(response.body) as Map<String, dynamic>); } catch (_) { /* Non-contract gateway response. */ }
+      throw ApiException(response.statusCode, problem);
+    }
+    return AccountDirectoryDetail.fromJson(jsonDecode(response.body) as Map<String, dynamic>);
   }
 }

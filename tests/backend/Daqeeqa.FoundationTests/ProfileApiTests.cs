@@ -55,6 +55,13 @@ public sealed class ProfileApiTests
             =>Task.FromResult<CourierOwnProfile?>(principal.UserId==Owner&&principal.Audience==AuthAudience.Courier
                 ?new("motorcycle",[new("identity","****23","Approved")]):null);
     }
+    private sealed class DirectoryDetails : IAccountDirectoryDetails
+    {
+        public Task<AccountDirectoryResult> GetAsync(Guid actorId,Guid targetId,AccountGroup group,CancellationToken ct)
+            =>Task.FromResult(targetId!=Owner?new AccountDirectoryResult(AccountOutcome.NotFound)
+                :new AccountDirectoryResult(AccountOutcome.Success,new(Owner,"Synthetic","+967*****3456","Active","v1",
+                    group==AccountGroup.Staff?["supervisor"]:["customer"])));
+    }
     private sealed class Factory : WebApplicationFactory<Program>
     {
         protected override IHost CreateHost(IHostBuilder builder)
@@ -68,7 +75,7 @@ public sealed class ProfileApiTests
         }
         protected override void ConfigureWebHost(IWebHostBuilder builder)
         {
-            builder.ConfigureServices(s => { s.AddSingleton<ISessionService,Sessions>(); s.AddSingleton<IProfileService,Profiles>(); s.AddSingleton<IUserPreferences,Preferences>(); s.AddSingleton<ICourierOwnProfile,CourierProfileReader>(); s.AddSingleton<IAccountAdministration,Accounts>(); });
+            builder.ConfigureServices(s => { s.AddSingleton<ISessionService,Sessions>(); s.AddSingleton<IProfileService,Profiles>(); s.AddSingleton<IUserPreferences,Preferences>(); s.AddSingleton<ICourierOwnProfile,CourierProfileReader>(); s.AddSingleton<IAccountAdministration,Accounts>(); s.AddSingleton<IAccountDirectoryDetails,DirectoryDetails>(); });
         }
     }
 
@@ -165,5 +172,23 @@ public sealed class ProfileApiTests
         var profile=Assert.IsType<CourierOwnProfile>(await client.GetFromJsonAsync<CourierOwnProfile>(path));
         Assert.Equal("motorcycle",profile.VehicleType);
         Assert.Equal("****23",Assert.Single(profile.Documents).MaskedNumber);
+    }
+    [Fact]
+    public async Task DirectoryDetailUsesAdminAudienceAndMasksFields()
+    {
+        await using var factory=new Factory();
+        using var client=factory.CreateClient();
+        var path="/api/v1/admin/staff/"+Owner.ToString("D");
+        Assert.Equal(HttpStatusCode.Unauthorized,(await client.GetAsync(path)).StatusCode);
+        client.DefaultRequestHeaders.Authorization=new("Bearer","courier-test");
+        Assert.Equal(HttpStatusCode.Unauthorized,(await client.GetAsync(path)).StatusCode);
+        client.DefaultRequestHeaders.Authorization=new("Bearer","admin-test");
+        using var response=await client.GetAsync(path);
+        Assert.Equal(HttpStatusCode.OK,response.StatusCode);
+        Assert.Equal("\"v1\"",response.Headers.ETag?.Tag);
+        var detail=Assert.IsType<AccountDirectoryDetail>(await response.Content.ReadFromJsonAsync<AccountDirectoryDetail>());
+        Assert.Equal("+967*****3456",detail.MaskedPhone);
+        Assert.Equal("supervisor",Assert.Single(detail.Roles));
+        Assert.Equal(HttpStatusCode.NotFound,(await client.GetAsync("/api/v1/admin/customers/"+Guid.NewGuid())).StatusCode);
     }
 }

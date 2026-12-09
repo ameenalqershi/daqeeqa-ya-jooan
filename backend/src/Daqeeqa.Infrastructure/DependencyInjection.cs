@@ -21,6 +21,7 @@ public static class DependencyInjection
         services.AddScoped<ICourierOwnProfile, PostgresCourierOwnProfile>();
         services.AddScoped<IStaffPermissionService, PostgresStaffPermissionService>();
         services.AddScoped<IAccountAdministration, PostgresAccountAdministration>();
+        services.AddScoped<IAccountDirectoryDetails, PostgresAccountDirectoryDetails>();
         services.AddScoped<IStaffProvisioning, PostgresStaffProvisioning>();
         services.AddScoped<ICourierReview, PostgresCourierReview>();
         services.AddScoped<ICourierEnrollment, PostgresCourierEnrollment>();

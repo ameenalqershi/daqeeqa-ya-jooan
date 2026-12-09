@@ -63,6 +63,14 @@ Future<void> main() async {
       await api.updateOwnPreferences(UpdatePreferencesRequest(language:'ar',notificationsEnabled:false,reduceMotion:true,locationEnabled:consumer == 'courier' ? false : null),'synthetic-access','"initial"');
       check(transport.body!['reduceMotion'] == true && transport.version == '"initial"');
     }
+    if (consumer == 'admin') {
+      transport.response = const ApiResponse(200, '{"id":"synthetic","name":"Synthetic","maskedPhone":"+967*****3456","status":"Active","version":"v1","roles":["supervisor"]}');
+      final staff = await api.getStaffAccount('synthetic-access','synthetic');
+      check(staff.roles.single == 'supervisor' && transport.last!.path == '/api/v1/admin/staff/synthetic');
+      transport.response = const ApiResponse(200, '{"id":"synthetic","name":"Synthetic","maskedPhone":"+967*****3456","status":"Active","version":"v1","roles":["customer"]}');
+      final customer = await api.getCustomerAccount('synthetic-access','synthetic');
+      check(customer.roles.single == 'customer' && transport.last!.path == '/api/v1/admin/customers/synthetic');
+    }
     print('$consumer consumer probe passed');
   }
   check(Money.fromJson({'amountMinor': 9000000000, 'currency':'YER'}).amountMinor == 9000000000);
