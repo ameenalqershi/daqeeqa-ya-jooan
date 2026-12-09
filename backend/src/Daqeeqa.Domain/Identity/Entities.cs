@@ -6,10 +6,15 @@ public sealed class User
     public Guid Id { get; init; } = Guid.NewGuid();
     public uint Version { get; private set; }
     public required string Phone { get; init; }
-    public required string Name { get; init; }
+    public required string Name { get; set; }
     public required string Status { get; set; }
     public DateTimeOffset CreatedAt { get; init; }
-    public string? Email { get; init; }
+    public string? Email { get; set; }
+    public bool TryUpdateProfile(string? name, string? email)
+    {
+        if (!ProfileRules.TryNormalize(name,email,out var normalizedName,out var normalizedEmail)) return false;
+        Name = normalizedName; Email = normalizedEmail; return true;
+    }
     public string? StaffPasswordHash { get; private set; }
     public void SetStaffPasswordHash(string hash)
     {

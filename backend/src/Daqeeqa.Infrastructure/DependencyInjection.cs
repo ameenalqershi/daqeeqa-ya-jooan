@@ -16,6 +16,9 @@ public static class DependencyInjection
         services.AddSingleton<IClock, SystemClock>();
         services.AddDbContext<DaqeeqaDbContext>(options => options.UseNpgsql(connection));
         services.AddScoped<ISessionService, PostgresSessionService>();
+        services.AddScoped<IProfileService, PostgresProfileService>();
+        services.AddScoped<IStaffPermissionService, PostgresStaffPermissionService>();
+        services.AddScoped<IAccountAdministration, PostgresAccountAdministration>();
         services.AddSingleton<IOtpCodeProtector>(_ => new HmacOtpCodeProtector(AuthConfiguration.GetOtpKey(configuration)
             ?? throw new InvalidOperationException("OTP key is not configured.")));
         services.AddScoped<IOtpChallengeStore, PostgresOtpChallengeStore>();

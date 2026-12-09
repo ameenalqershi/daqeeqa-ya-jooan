@@ -51,13 +51,37 @@ abstract interface class ApiTransport {
 abstract interface class ApiPostTransport implements ApiTransport {
   Future<ApiResponse> post(Uri uri, Map<String, dynamic> body);
 }
-final class IoTransport implements ApiPostTransport {
+abstract interface class ApiAuthorizedTransport implements ApiTransport {
+  Future<ApiResponse> authorizedGet(Uri uri, String accessToken);
+  Future<ApiResponse> authorizedPatch(Uri uri, String accessToken, String ifMatch, Map<String, dynamic> body);
+}
+final class IoTransport implements ApiPostTransport, ApiAuthorizedTransport {
   final HttpClient _client;
   IoTransport(this._client);
   @override
   Future<ApiResponse> get(Uri uri) async {
     final request = await _client.getUrl(uri);
     request.headers.set(HttpHeaders.acceptHeader, 'application/json, application/problem+json');
+    final response = await request.close();
+    return ApiResponse(response.statusCode, await utf8.decoder.bind(response).join());
+  }
+  @override
+  Future<ApiResponse> authorizedGet(Uri uri, String accessToken) =>
+      _authorized('GET', uri, accessToken);
+  @override
+  Future<ApiResponse> authorizedPatch(Uri uri, String accessToken, String ifMatch, Map<String, dynamic> body) =>
+      _authorized('PATCH', uri, accessToken, ifMatch: ifMatch, body: body);
+  Future<ApiResponse> _authorized(String method, Uri uri, String accessToken,
+      {String? ifMatch, Map<String, dynamic>? body}) async {
+    final request = await _client.openUrl(method, uri);
+    request.followRedirects = false;
+    request.headers.set(HttpHeaders.acceptHeader, 'application/json, application/problem+json');
+    request.headers.set(HttpHeaders.authorizationHeader, 'Bearer $accessToken');
+    if (ifMatch != null) request.headers.set(HttpHeaders.ifMatchHeader, ifMatch);
+    if (body != null) {
+      request.headers.contentType = ContentType.json;
+      request.write(jsonEncode(body));
+    }
     final response = await request.close();
     return ApiResponse(response.statusCode, await utf8.decoder.bind(response).join());
   }
@@ -82,11 +106,34 @@ final class DaqeeqaApiClient {
   final ApiTransport transport;
   const DaqeeqaApiClient(this.baseUri, this.transport);`);
 for (const [path,methods] of Object.entries(spec.paths)) for(const [method,op] of Object.entries(methods)) {
-  if (!['get','post'].includes(method) || op.parameters?.length || path.includes('{') || (method === 'get' && op.requestBody)) throw Error('Unsupported operation '+path);
+  const secured = op.security?.some(s => Object.hasOwn(s,'BearerAccess')) ?? false;
+  const parameters=op.parameters ?? [];
+  const ifMatch=parameters.some(p=>p.$ref==='#/components/parameters/IfMatch');
+  const pathParams=parameters.filter(p=>p.in==='path');
+  const queryParams=parameters.filter(p=>p.in==='query');
+  const known=pathParams.length+queryParams.length+(ifMatch?1:0);
+  if (known!==parameters.length || pathParams.some(p=>p.schema?.type!=='string'||!p.required||!path.includes('{'+p.name+'}'))
+      || queryParams.some(p=>p.schema?.type!=='integer'||p.required||!Number.isInteger(p.schema.default))
+      || (path.match(/\{/g)?.length??0)!==pathParams.length
+      || (method==='get'&&op.requestBody)
+      || !(secured?(method==='get'&&!ifMatch||method==='patch'&&ifMatch):['get','post'].includes(method)))
+    throw Error('Unsupported operation '+path);
   const model=type(op.responses['200'].content['application/json'].schema);
-  const body=method === 'post' ? type(op.requestBody.content['application/json'].schema) : null;
-  out.push(`  Future<${model}> ${op.operationId}(${body?`${body} input`:''}) async {`);
-  if (body) out.push(
+  const body=op.requestBody?type(op.requestBody.content['application/json'].schema):null;
+  const params=[...(body?[body+' input']:[]),...(secured?['String accessToken']:[]),...pathParams.map(p=>'String '+p.name),...(ifMatch?['String ifMatch']:[])];
+  const optional=queryParams.length?'{'+queryParams.map(p=>'int '+p.name+' = '+p.schema.default).join(', ')+'}':null;
+  if(optional)params.push(optional);
+  let resolved=path;
+  for(const p of pathParams) resolved=resolved.replace('{'+p.name+'}', '${Uri.encodeComponent('+p.name+')}');
+  let uri="baseUri.resolve('"+resolved+"')";
+  if(queryParams.length)uri+=".replace(queryParameters: {"+queryParams.map(p=>"'"+p.name+"': "+p.name+".toString()").join(', ')+"})";
+  out.push(`  Future<${model}> ${op.operationId}(${params.join(', ')}) async {`);
+  if (secured) {
+    out.push('    final authorized = transport;',
+      "    if (authorized is! ApiAuthorizedTransport) { throw StateError('Transport does not support authenticated requests'); }");
+    if (method === 'patch') out.push(`    final response = await authorized.authorizedPatch(${uri}, accessToken, ifMatch, input.toJson());`);
+    else out.push(`    final response = await authorized.authorizedGet(${uri}, accessToken);`);
+  } else if (body) out.push(
     '    final postTransport = transport;',
     "    if (postTransport is! ApiPostTransport) { throw StateError('Transport does not support POST'); }",
     `    final response = await postTransport.post(baseUri.resolve('${path}'), input.toJson());`);

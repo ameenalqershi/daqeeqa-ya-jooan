@@ -1,12 +1,20 @@
 import 'package:daqeeqa_api_client/daqeeqa_api_client.dart';
-class FakeTransport implements ApiPostTransport {
+class FakeTransport implements ApiPostTransport, ApiAuthorizedTransport {
   Uri? last;
   Map<String,dynamic>? body;
+  String? token;
+  String? version;
   ApiResponse response = const ApiResponse(200, '{"service":"daqeeqa","apiVersion":"v1"}');
   @override
   Future<ApiResponse> get(Uri uri) async { last = uri; return response; }
   @override
   Future<ApiResponse> post(Uri uri, Map<String,dynamic> input) async { last = uri; body = input; return response; }
+  @override
+  Future<ApiResponse> authorizedGet(Uri uri, String accessToken) async { last = uri; token = accessToken; return response; }
+  @override
+  Future<ApiResponse> authorizedPatch(Uri uri, String accessToken, String ifMatch, Map<String,dynamic> input) async {
+    last = uri; token = accessToken; version = ifMatch; body = input; return response;
+  }
 }
 void check(bool ok) { if (!ok) throw StateError('Contract probe failed'); }
 Future<void> main() async {
@@ -25,6 +33,21 @@ Future<void> main() async {
     check(transport.last!.path == '/api/v1/auth/customer/otp/request');
     check(transport.body!['phone'] == '777123456');
     check(VerificationResult.fromJson({'registrationToken':'synthetic'}).session == null);
+    transport.response = ApiResponse(200, '{"id":"synthetic","name":"Synthetic","phone":"+967777123456","email":null,"audience":"$consumer","version":"v1"}');
+    final profile = await api.getOwnProfile('synthetic-access');
+    check(profile.audience == consumer && transport.last!.path == '/api/v1/me' && transport.token == 'synthetic-access');
+    if (consumer == 'customer') {
+      await api.updateOwnProfile(const UpdateOwnProfileRequest(name:'Updated'), 'synthetic-access', '"v1"');
+      check(transport.version == '"v1"' && transport.body!['name'] == 'Updated' && transport.body!.containsKey('email'));
+    }
+    if (consumer == 'admin') {
+      transport.response = const ApiResponse(200, '{"items":[{"id":"synthetic","name":"Synthetic","maskedPhone":"+967*****3456","status":"Active","version":"v1"}],"offset":3,"hasMore":false}');
+      final accounts = await api.listCustomerAccounts('synthetic-access', offset:3, pageSize:2);
+      check(accounts.items.single.maskedPhone == '+967*****3456' && transport.last!.queryParameters['offset'] == '3');
+      transport.response = const ApiResponse(200, '{"id":"synthetic","name":"Synthetic","maskedPhone":"+967*****3456","status":"Blocked","version":"v2"}');
+      final blocked = await api.setAccountStatus(const SetAccountStatusRequest(status:'Blocked'),'synthetic-access','synthetic','"v1"');
+      check(blocked.status == 'Blocked' && transport.last!.path == '/api/v1/admin/accounts/synthetic/status' && transport.version == '"v1"');
+    }
     print('$consumer consumer probe passed');
   }
   check(Money.fromJson({'amountMinor': 9000000000, 'currency':'YER'}).amountMinor == 9000000000);
