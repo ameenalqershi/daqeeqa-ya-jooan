@@ -68,5 +68,59 @@ public sealed class PostgresCatalogAdministrationTests
             Assert.Equal(2,await db.Set<AuditEntry>().CountAsync(x=>x.TargetId==category.Id));
             Assert.Equal(CatalogWriteOutcome.Forbidden,(await svc.GetRestaurantAsync(Guid.NewGuid(),restaurant.Id,default)).Outcome);
         }
+        MenuAdminView menu;MealAdminView meal;
+        PostgresMealAdministration Meals(DaqeeqaDbContext db)=>new(db,new Clock(),new Permissions(actor));
+        var create=new MealEdit(category.Id,"Synthetic meal","Description",1500,true,
+            [new OptionGroupEdit(null,"Synthetic extras",0,1,[new OptionEdit(null,"Synthetic extra",100,true)])]);
+        await using(var db=Db())
+        {
+            var svc=Meals(db);
+            Assert.Equal(CatalogWriteOutcome.Forbidden,(await svc.CreateMenuAsync(Guid.NewGuid(),restaurant.Id,"Synthetic",true,"denied-menu",default)).Outcome);
+            menu=Assert.IsType<MenuAdminView>((await svc.CreateMenuAsync(actor,restaurant.Id,"Synthetic menu",true,"menu-created",default)).Value);
+            meal=Assert.IsType<MealAdminView>((await svc.CreateMealAsync(actor,menu.Id,create,"meal-created",default)).Value);
+            Assert.Equal("YER",meal.Currency);
+            Assert.Equal(1500,meal.AmountMinor);
+        }
+        var group=Assert.Single(meal.Groups);
+        var option=Assert.Single(group.Options);
+        var edit=create with{Groups=[new OptionGroupEdit(group.Id,group.Name,0,1,[new OptionEdit(option.Id,option.Name,200,false)])]};
+        MealAdminView changedMeal;
+        await using(var db=Db())
+        {
+            var svc=Meals(db);
+            Assert.Equal(CatalogWriteOutcome.Invalid,(await svc.UpdateMealAsync(actor,meal.Id,create with{Groups=[]},meal.Version,"omitted-options",default)).Outcome);
+            changedMeal=Assert.IsType<MealAdminView>((await svc.UpdateMealAsync(actor,meal.Id,edit,meal.Version,"meal-updated",default)).Value);
+            Assert.NotEqual(meal.Version,changedMeal.Version);
+            var retained=Assert.Single(Assert.Single(changedMeal.Groups).Options);
+            Assert.Equal(option.Id,retained.Id);Assert.False(retained.IsAvailable);Assert.Equal(200,retained.AmountMinor);
+        }
+        await using(var db=Db())
+        {
+            var svc=Meals(db);
+            Assert.Equal(CatalogWriteOutcome.Conflict,(await svc.UpdateMealAsync(actor,meal.Id,edit,meal.Version,"stale-meal",default)).Outcome);
+            var reloaded=Assert.IsType<MealAdminView>((await svc.GetMealAsync(actor,meal.Id,default)).Value);
+            Assert.Equal(changedMeal.Version,reloaded.Version);
+            Assert.Equal(option.Id,Assert.Single(Assert.Single(reloaded.Groups).Options).Id);
+            Assert.Equal(2,await db.Set<AuditEntry>().CountAsync(x=>x.TargetId==meal.Id));
+            var disabled=Assert.IsType<MenuAdminView>((await svc.UpdateMenuAsync(actor,menu.Id,menu.Name,false,menu.Version,"menu-updated",default)).Value);
+            Assert.False(disabled.IsActive);
+            Assert.NotEqual(menu.Version,disabled.Version);
+            Assert.Equal(CatalogWriteOutcome.Forbidden,(await svc.GetMealAsync(Guid.NewGuid(),meal.Id,default)).Outcome);
+        }
+        async Task<CatalogWriteResult<MealAdminView>> Compete(long amount,string correlation)
+        {
+            await using var db=Db();
+            return await Meals(db).UpdateMealAsync(actor,meal.Id,edit with{AmountMinor=amount},changedMeal.Version,correlation,default);
+        }
+        var competing=await Task.WhenAll(Compete(1700,"competing-a"),Compete(1800,"competing-b"));
+        var winner=Assert.IsType<MealAdminView>(Assert.Single(competing,x=>x.Outcome==CatalogWriteOutcome.Success).Value);
+        Assert.Single(competing,x=>x.Outcome==CatalogWriteOutcome.Conflict);
+        await using(var db=Db())
+        {
+            var reloaded=Assert.IsType<MealAdminView>((await Meals(db).GetMealAsync(actor,meal.Id,default)).Value);
+            Assert.Equal(winner.AmountMinor,reloaded.AmountMinor);
+            Assert.Equal(winner.Version,reloaded.Version);
+            Assert.Equal(3,await db.Set<AuditEntry>().CountAsync(x=>x.TargetId==meal.Id));
+        }
     }
 }
