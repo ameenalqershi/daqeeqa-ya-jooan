@@ -6,6 +6,7 @@ public sealed record CourierEnrollmentResult(bool Enrolled);
 public interface ICourierReview
 {
     Task<CourierReviewResult> GetAsync(Guid actorId,Guid userId,CancellationToken ct);
+    Task<CourierReviewResult> ReopenAsync(Guid actorId,Guid userId,string version,string correlationId,CancellationToken ct);
     Task<CourierReviewResult> ReviewAsync(Guid actorId,Guid userId,string decision,string? identityNumber,string version,string correlationId,CancellationToken ct);
 }
 public interface ICourierEnrollment

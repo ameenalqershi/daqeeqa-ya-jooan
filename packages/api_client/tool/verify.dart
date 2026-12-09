@@ -71,6 +71,12 @@ Future<void> main() async {
       final customer = await api.getCustomerAccount('synthetic-access','synthetic');
       check(customer.roles.single == 'customer' && transport.last!.path == '/api/v1/admin/customers/synthetic');
     }
+    if (consumer == 'admin') {
+      transport.response = const ApiResponse(200, '{"userId":"synthetic","name":"Synthetic","vehicleType":"motorcycle","maskedIdentityNumber":"****23","reviewStatus":"Pending","accountStatus":"Pending","version":"v2"}');
+      final reopened = await api.reopenCourierReview(const ReopenCourierReviewRequest(reopen:true),'synthetic-access','synthetic','"v1"');
+      check(reopened.reviewStatus == 'Pending' && reopened.accountStatus == 'Pending');
+      check(transport.last!.path == '/api/v1/admin/couriers/synthetic/review/reopen' && transport.body!['reopen'] == true && transport.version == '"v1"');
+    }
     print('$consumer consumer probe passed');
   }
   check(Money.fromJson({'amountMinor': 9000000000, 'currency':'YER'}).amountMinor == 9000000000);

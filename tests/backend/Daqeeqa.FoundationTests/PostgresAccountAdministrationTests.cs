@@ -164,6 +164,20 @@ public sealed class PostgresAccountAdministrationTests
                 Assert.Equal(AccountOutcome.Invalid,(await Service(db).SetStatusAsync(actor,courier.Id,"Active",courier.Version,"bypass",default)).Outcome);
                 Assert.Null(await new PostgresSessionService(db,new Clock()).IssueForVerifiedUserAsync(courier.Id,AuthAudience.Courier,default));
                 Assert.Equal(3,await db.Set<AuditEntry>().CountAsync(a=>a.ActorId==actor));
+                var reviewService=new PostgresCourierReview(db,new Clock(),new PostgresStaffPermissionService(db),config);
+                var rejected=Assert.IsType<CourierReview>((await reviewService.ReviewAsync(actor,courier.Id,"Rejected",null,courier.Version,"reject-review",default)).Review);
+                Assert.Equal("Rejected",rejected.ReviewStatus);
+                Assert.Equal("Pending",rejected.AccountStatus);
+                Assert.Equal(AccountOutcome.Forbidden,(await reviewService.ReopenAsync(staffId,courier.Id,rejected.Version,"denied-reopen",default)).Outcome);
+                Assert.Equal(AccountOutcome.Conflict,(await reviewService.ReopenAsync(actor,courier.Id,courier.Version,"stale-reopen",default)).Outcome);
+                var reopened=Assert.IsType<CourierReview>((await reviewService.ReopenAsync(actor,courier.Id,rejected.Version,"reopen-review",default)).Review);
+                Assert.Equal("Pending",reopened.ReviewStatus);
+                Assert.Equal("Pending",reopened.AccountStatus);
+                Assert.NotEqual(rejected.Version,reopened.Version);
+                Assert.Equal("****23",reopened.MaskedIdentityNumber);
+                Assert.Equal(AccountOutcome.Invalid,(await reviewService.ReopenAsync(actor,courier.Id,reopened.Version,"repeat-reopen",default)).Outcome);
+                Assert.Equal(1,await db.Set<AuditEntry>().CountAsync(a=>a.TargetId==courier.Id&&a.Action=="courier.identity.reopened"));
+
             }
         }
         finally

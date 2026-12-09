@@ -40,7 +40,21 @@ jobs:
           --health-interval 5s
           --health-timeout 5s
           --health-retries 10
+      bootstrap-postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: bootstrap_ci
+          POSTGRES_PASSWORD: disposable_test_only
+          POSTGRES_DB: bootstrap_ci
+        ports:
+          - 5433:5432
+        options: >-
+          --health-cmd "pg_isready -U bootstrap_ci -d bootstrap_ci"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
     env:
+      DAQEEQA_BOOTSTRAP_TEST_DB: "Host=localhost;Port=5433;Database=bootstrap_ci;Username=bootstrap_ci;Password=disposable_test_only"
       DAQEEQA_OTP_TEST_DB: "Host=localhost;Port=5432;Database=otp_ci;Username=otp_ci;Password=disposable_test_only"
     defaults:
       run:

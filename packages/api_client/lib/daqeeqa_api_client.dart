@@ -683,6 +683,20 @@ final class AccountDirectoryDetail {
 }
 
 
+final class ReopenCourierReviewRequest {
+  final bool reopen;
+  const ReopenCourierReviewRequest({required this.reopen});
+  factory ReopenCourierReviewRequest.fromJson(Map<String, dynamic> json) {
+    return ReopenCourierReviewRequest(
+      reopen: json['reopen'] as bool,
+    );
+  }
+  Map<String, dynamic> toJson() => {
+    'reopen': reopen,
+  };
+}
+
+
 final class ApiResponse {
   final int statusCode;
   final String body;
@@ -1039,5 +1053,16 @@ final class DaqeeqaApiClient {
       throw ApiException(response.statusCode, problem);
     }
     return AccountDirectoryDetail.fromJson(jsonDecode(response.body) as Map<String, dynamic>);
+  }
+  Future<CourierReview> reopenCourierReview(ReopenCourierReviewRequest input, String accessToken, String id, String ifMatch) async {
+    final authorized = transport;
+    if (authorized is! ApiAuthorizedTransport) { throw StateError('Transport does not support authenticated requests'); }
+    final response = await authorized.authorizedPatch(baseUri.resolve('/api/v1/admin/couriers/${Uri.encodeComponent(id)}/review/reopen'), accessToken, ifMatch, input.toJson());
+    if (response.statusCode != 200) {
+      ApiProblem? problem;
+      try { problem = ApiProblem.fromJson(jsonDecode(response.body) as Map<String, dynamic>); } catch (_) { /* Non-contract gateway response. */ }
+      throw ApiException(response.statusCode, problem);
+    }
+    return CourierReview.fromJson(jsonDecode(response.body) as Map<String, dynamic>);
   }
 }

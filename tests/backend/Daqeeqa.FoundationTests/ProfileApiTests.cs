@@ -62,6 +62,16 @@ public sealed class ProfileApiTests
                 :new AccountDirectoryResult(AccountOutcome.Success,new(Owner,"Synthetic","+967*****3456","Active","v1",
                     group==AccountGroup.Staff?["supervisor"]:["customer"])));
     }
+    private sealed class ReviewService : ICourierReview
+    {
+        public Task<CourierReviewResult> GetAsync(Guid actorId,Guid userId,CancellationToken ct)
+            =>Task.FromResult(new CourierReviewResult(AccountOutcome.Success,new(userId,"Synthetic","motorcycle","****23","Rejected","Pending","v1")));
+        public Task<CourierReviewResult> ReviewAsync(Guid actorId,Guid userId,string decision,string? identityNumber,string version,string correlationId,CancellationToken ct)
+            =>Task.FromResult(new CourierReviewResult(AccountOutcome.Forbidden));
+        public Task<CourierReviewResult> ReopenAsync(Guid actorId,Guid userId,string version,string correlationId,CancellationToken ct)
+            =>Task.FromResult(version!="v1"?new CourierReviewResult(AccountOutcome.Conflict):
+                new CourierReviewResult(AccountOutcome.Success,new(userId,"Synthetic","motorcycle","****23","Pending","Pending","v2")));
+    }
     private sealed class Factory : WebApplicationFactory<Program>
     {
         protected override IHost CreateHost(IHostBuilder builder)
@@ -75,7 +85,7 @@ public sealed class ProfileApiTests
         }
         protected override void ConfigureWebHost(IWebHostBuilder builder)
         {
-            builder.ConfigureServices(s => { s.AddSingleton<ISessionService,Sessions>(); s.AddSingleton<IProfileService,Profiles>(); s.AddSingleton<IUserPreferences,Preferences>(); s.AddSingleton<ICourierOwnProfile,CourierProfileReader>(); s.AddSingleton<IAccountAdministration,Accounts>(); s.AddSingleton<IAccountDirectoryDetails,DirectoryDetails>(); });
+            builder.ConfigureServices(s => { s.AddSingleton<ISessionService,Sessions>(); s.AddSingleton<IProfileService,Profiles>(); s.AddSingleton<IUserPreferences,Preferences>(); s.AddSingleton<ICourierOwnProfile,CourierProfileReader>(); s.AddSingleton<IAccountAdministration,Accounts>(); s.AddSingleton<IAccountDirectoryDetails,DirectoryDetails>(); s.AddSingleton<ICourierReview,ReviewService>(); });
         }
     }
 
@@ -190,5 +200,28 @@ public sealed class ProfileApiTests
         Assert.Equal("+967*****3456",detail.MaskedPhone);
         Assert.Equal("supervisor",Assert.Single(detail.Roles));
         Assert.Equal(HttpStatusCode.NotFound,(await client.GetAsync("/api/v1/admin/customers/"+Guid.NewGuid())).StatusCode);
+    }
+    [Fact]
+    public async Task ReopenReviewRequiresAdminAndVersion()
+    {
+        await using var factory=new Factory();
+        using var client=factory.CreateClient();
+        var path="/api/v1/admin/couriers/"+Owner.ToString("D")+"/review/reopen";
+        Assert.Equal(HttpStatusCode.Unauthorized,(await client.PatchAsJsonAsync(path,new {reopen=true})).StatusCode);
+        client.DefaultRequestHeaders.Authorization=new("Bearer","courier-test");
+        Assert.Equal(HttpStatusCode.Unauthorized,(await client.PatchAsJsonAsync(path,new {reopen=true})).StatusCode);
+        client.DefaultRequestHeaders.Authorization=new("Bearer","admin-test");
+        Assert.Equal((HttpStatusCode)428,(await client.PatchAsJsonAsync(path,new {reopen=true})).StatusCode);
+        client.DefaultRequestHeaders.IfMatch.ParseAdd("\"v1\"");
+        Assert.Equal(HttpStatusCode.BadRequest,(await client.PatchAsJsonAsync(path,new {reopen=false})).StatusCode);
+        using var response=await client.PatchAsJsonAsync(path,new {reopen=true});
+        Assert.Equal(HttpStatusCode.OK,response.StatusCode);
+        var result=Assert.IsType<CourierReview>(await response.Content.ReadFromJsonAsync<CourierReview>());
+        Assert.Equal("Pending",result.ReviewStatus);
+        Assert.Equal("Pending",result.AccountStatus);
+        Assert.Equal("\"v2\"",response.Headers.ETag?.Tag);
+        client.DefaultRequestHeaders.IfMatch.Clear();
+        client.DefaultRequestHeaders.IfMatch.ParseAdd("\"stale\"");
+        Assert.Equal(HttpStatusCode.PreconditionFailed,(await client.PatchAsJsonAsync(path,new {reopen=true})).StatusCode);
     }
 }
