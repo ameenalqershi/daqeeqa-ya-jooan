@@ -82,6 +82,15 @@ public sealed class PostgresAccountAdministrationTests
             var c=Assert.Single(list.Items,i=>i.Id==customer);
             Assert.Equal(ProfileRules.MaskPhone(phone),c.MaskedPhone);
             Assert.NotEqual(phone,c.MaskedPhone);
+            var search=new PostgresCustomerDirectorySearch(db,new PostgresStaffPermissionService(db));
+            var matching=Assert.IsType<AccountPage>((await search.SearchAsync(supervisor,"Synthetic",0,100,default)).Page);
+            Assert.Equal(ProfileRules.MaskPhone(phone),Assert.Single(matching.Items,x=>x.Id==customer).MaskedPhone);
+            Assert.DoesNotContain(matching.Items,x=>x.Id==adminA||x.Id==supervisor||x.Id==accountant);
+            Assert.Equal(AccountOutcome.Forbidden,(await search.SearchAsync(accountant,"Synthetic",0,100,default)).Outcome);
+            Assert.Equal(AccountOutcome.Forbidden,(await search.SearchAsync(customer,"Synthetic",0,100,default)).Outcome);
+            Assert.Equal(AccountOutcome.Invalid,(await search.SearchAsync(adminA," ",0,100,default)).Outcome);
+            Assert.Empty((await search.SearchAsync(adminA,"Synthetic%_",0,100,default)).Page!.Items);
+
             version=c.Version;
             Assert.Equal(AccountOutcome.Forbidden,(await service.SetStatusAsync(supervisor,customer,"Blocked",version,"denied",default)).Outcome);
             var details=new PostgresAccountDirectoryDetails(db,new PostgresStaffPermissionService(db));

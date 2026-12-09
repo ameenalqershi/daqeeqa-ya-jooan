@@ -46,6 +46,9 @@ Future<void> main() async {
       transport.response = const ApiResponse(200, '{"items":[{"id":"synthetic","name":"Synthetic","maskedPhone":"+967*****3456","status":"Active","version":"v1"}],"offset":3,"hasMore":false}');
       final accounts = await api.listCustomerAccounts('synthetic-access', offset:3, pageSize:2);
       check(accounts.items.single.maskedPhone == '+967*****3456' && transport.last!.queryParameters['offset'] == '3');
+      final search = await api.searchCustomerAccounts('synthetic-access',q:'محمد %',offset:3,pageSize:2);
+      check(search.items.single.maskedPhone=='+967*****3456' && transport.last!.path=='/api/v1/admin/customers/search' && transport.last!.queryParameters['q']=='محمد %');
+
       transport.response = const ApiResponse(200, '{"id":"synthetic","name":"Synthetic","maskedPhone":"+967*****3456","status":"Blocked","version":"v2"}');
       final blocked = await api.setAccountStatus(const SetAccountStatusRequest(status:'Blocked'),'synthetic-access','synthetic','"v1"');
       check(blocked.status == 'Blocked' && transport.last!.path == '/api/v1/admin/accounts/synthetic/status' && transport.version == '"v1"');
