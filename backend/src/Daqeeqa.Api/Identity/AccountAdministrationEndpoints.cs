@@ -21,6 +21,17 @@ public static class AccountAdministrationEndpoints
             => List(ctx,service,AccountGroup.Customers,offset,pageSize,ct)).WithName("listCustomerAccounts");
         group.MapGet("/couriers",(HttpContext ctx,IAccountAdministration service,CancellationToken ct,int offset=0,int pageSize=50)
             => List(ctx,service,AccountGroup.Couriers,offset,pageSize,ct)).WithName("listCourierAccounts");
+        group.MapGet("/staff/roles",async (HttpContext ctx,IStaffRoleDirectory service,CancellationToken ct,int offset=0,int pageSize=50)=>
+        {
+            if(!Guid.TryParse(ctx.User.FindFirstValue(ClaimTypes.NameIdentifier),out var actor))return Results.Unauthorized();
+            if(offset is <0 or >100000||pageSize is <1 or >100)return Results.BadRequest();
+            var result=await service.ListAsync(actor,offset,pageSize,ct);
+            return result is {Outcome:AccountOutcome.Success,Page:{ } page}?Results.Ok(page):result.Outcome switch
+            {
+                AccountOutcome.Invalid=>Results.BadRequest(),AccountOutcome.Forbidden=>Results.StatusCode(403),
+                _=>Results.StatusCode(500)
+            };
+        }).WithName("listStaffAccountsWithRoles");
         group.MapGet("/staff/{id:guid}",(Guid id,HttpContext ctx,IAccountDirectoryDetails service,CancellationToken ct)
             => Detail(id,ctx,service,AccountGroup.Staff,ct)).WithName("getStaffAccount");
         group.MapGet("/customers/search",async (HttpContext ctx,ICustomerDirectorySearch service,CancellationToken ct,string q="",int offset=0,int pageSize=50)=>

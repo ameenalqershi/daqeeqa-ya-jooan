@@ -70,6 +70,10 @@ Future<void> main() async {
       transport.response = const ApiResponse(200, '{"id":"synthetic","name":"Synthetic","maskedPhone":"+967*****3456","status":"Active","version":"v1","roles":["supervisor"]}');
       final staff = await api.getStaffAccount('synthetic-access','synthetic');
       check(staff.roles.single == 'supervisor' && transport.last!.path == '/api/v1/admin/staff/synthetic');
+      transport.response = const ApiResponse(200, '{"items":[{"id":"synthetic","name":"Synthetic","maskedPhone":"+967*****3456","status":"Active","version":"v1","roles":["supervisor"]}],"offset":2,"hasMore":false}');
+      final staffRoles=await api.listStaffAccountsWithRoles('synthetic-access',offset:2);
+      check(staffRoles.items.single.roles.single=='supervisor' && transport.last!.path=='/api/v1/admin/staff/roles' && transport.last!.queryParameters['offset']=='2');
+
       transport.response = const ApiResponse(200, '{"id":"synthetic","name":"Synthetic","maskedPhone":"+967*****3456","status":"Active","version":"v1","roles":["customer"]}');
       final customer = await api.getCustomerAccount('synthetic-access','synthetic');
       check(customer.roles.single == 'customer' && transport.last!.path == '/api/v1/admin/customers/synthetic');

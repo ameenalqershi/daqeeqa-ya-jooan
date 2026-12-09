@@ -1210,6 +1210,26 @@ final class AdminMealPage {
 }
 
 
+final class StaffRolePage {
+  final List<AccountDirectoryDetail> items;
+  final int offset;
+  final bool hasMore;
+  const StaffRolePage({required this.items, required this.offset, required this.hasMore});
+  factory StaffRolePage.fromJson(Map<String, dynamic> json) {
+    return StaffRolePage(
+      items: (json['items'] as List<dynamic>).map((item) => AccountDirectoryDetail.fromJson(item as Map<String, dynamic>)).toList(),
+      offset: json['offset'] as int,
+      hasMore: json['hasMore'] as bool,
+    );
+  }
+  Map<String, dynamic> toJson() => {
+    'items': items.map((item) => item.toJson()).toList(),
+    'offset': offset,
+    'hasMore': hasMore,
+  };
+}
+
+
 final class ApiResponse {
   final int statusCode;
   final String body;
@@ -1753,5 +1773,16 @@ final class DaqeeqaApiClient {
       throw ApiException(response.statusCode, problem);
     }
     return AccountPage.fromJson(jsonDecode(response.body) as Map<String, dynamic>);
+  }
+  Future<StaffRolePage> listStaffAccountsWithRoles(String accessToken, {int offset = 0, int pageSize = 50}) async {
+    final authorized = transport;
+    if (authorized is! ApiAuthorizedTransport) { throw StateError('Transport does not support authenticated requests'); }
+    final response = await authorized.authorizedGet(baseUri.resolve('/api/v1/admin/staff/roles').replace(queryParameters: {'offset': offset.toString(), 'pageSize': pageSize.toString()}), accessToken);
+    if (response.statusCode != 200) {
+      ApiProblem? problem;
+      try { problem = ApiProblem.fromJson(jsonDecode(response.body) as Map<String, dynamic>); } catch (_) { /* Non-contract gateway response. */ }
+      throw ApiException(response.statusCode, problem);
+    }
+    return StaffRolePage.fromJson(jsonDecode(response.body) as Map<String, dynamic>);
   }
 }

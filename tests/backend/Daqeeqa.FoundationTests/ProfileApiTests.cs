@@ -138,6 +138,12 @@ public sealed class ProfileApiTests
             =>Task.FromResult(search=="denied"?new CustomerDirectorySearchResult(AccountOutcome.Forbidden):
                 new CustomerDirectorySearchResult(AccountOutcome.Success,new([new(Owner,search!,"+967*****3456","Active","v1")],offset,false)));
     }
+    private sealed class StaffRoleDirectory:IStaffRoleDirectory
+    {
+        public Task<StaffRolePageResult> ListAsync(Guid actorId,int offset,int pageSize,CancellationToken ct)
+            =>Task.FromResult(actorId!=Owner?new StaffRolePageResult(AccountOutcome.Forbidden):
+                new StaffRolePageResult(AccountOutcome.Success,new([new(Owner,"Synthetic","+967*****3456","Active","v1",["supervisor"])],offset,false)));
+    }
     private sealed class Factory : WebApplicationFactory<Program>
     {
         protected override IHost CreateHost(IHostBuilder builder)
@@ -151,7 +157,7 @@ public sealed class ProfileApiTests
         }
         protected override void ConfigureWebHost(IWebHostBuilder builder)
         {
-            builder.ConfigureServices(s => { s.AddSingleton<ISessionService,Sessions>(); s.AddSingleton<IProfileService,Profiles>(); s.AddSingleton<IUserPreferences,Preferences>(); s.AddSingleton<ICourierOwnProfile,CourierProfileReader>(); s.AddSingleton<IAccountAdministration,Accounts>(); s.AddSingleton<IAccountDirectoryDetails,DirectoryDetails>(); s.AddSingleton<ICourierReview,ReviewService>(); s.AddSingleton<IPendingCourierRestoration,PendingRestoration>(); s.AddSingleton<ICustomerCatalogReader,CatalogReader>(); s.AddSingleton<ICustomerDirectorySearch,CustomerSearch>(); s.AddSingleton<IAdminCatalogDirectory,AdminCatalog>(); s.AddSingleton<ICatalogAdministration,AdminCatalog>(); s.AddSingleton<IMealAdministration,AdminCatalog>(); });
+            builder.ConfigureServices(s => { s.AddSingleton<ISessionService,Sessions>(); s.AddSingleton<IProfileService,Profiles>(); s.AddSingleton<IUserPreferences,Preferences>(); s.AddSingleton<ICourierOwnProfile,CourierProfileReader>(); s.AddSingleton<IAccountAdministration,Accounts>(); s.AddSingleton<IAccountDirectoryDetails,DirectoryDetails>(); s.AddSingleton<IStaffRoleDirectory,StaffRoleDirectory>(); s.AddSingleton<ICourierReview,ReviewService>(); s.AddSingleton<IPendingCourierRestoration,PendingRestoration>(); s.AddSingleton<ICustomerCatalogReader,CatalogReader>(); s.AddSingleton<ICustomerDirectorySearch,CustomerSearch>(); s.AddSingleton<IAdminCatalogDirectory,AdminCatalog>(); s.AddSingleton<ICatalogAdministration,AdminCatalog>(); s.AddSingleton<IMealAdministration,AdminCatalog>(); });
         }
     }
 
@@ -404,5 +410,27 @@ public sealed class ProfileApiTests
         Assert.Equal(2,result.Offset);
         Assert.Equal("محمد",Assert.Single(result.Items).Name);
         Assert.Equal("+967*****3456",Assert.Single(result.Items).MaskedPhone);
+    }
+    [Fact]
+    public async Task StaffRoleDirectoryRequiresAdminAudienceAndPermission()
+    {
+        await using var factory=new Factory();
+        using var client=factory.CreateClient();
+        const string path="/api/v1/admin/staff/roles";
+        Assert.Equal(HttpStatusCode.Unauthorized,(await client.GetAsync(path)).StatusCode);
+        foreach(var token in new[]{"customer-test","courier-test","restricted-admin-test"})
+        {
+            client.DefaultRequestHeaders.Authorization=new("Bearer",token);
+            Assert.Equal(token=="restricted-admin-test"?HttpStatusCode.Forbidden:HttpStatusCode.Unauthorized,(await client.GetAsync(path)).StatusCode);
+        }
+        client.DefaultRequestHeaders.Authorization=new("Bearer","admin-test");
+        Assert.Equal(HttpStatusCode.BadRequest,(await client.GetAsync(path+"?pageSize=101")).StatusCode);
+        using var response=await client.GetAsync(path+"?offset=2");
+        Assert.Equal(HttpStatusCode.OK,response.StatusCode);
+        Assert.True(response.Headers.CacheControl?.NoStore);
+        var page=Assert.IsType<StaffRolePage>(await response.Content.ReadFromJsonAsync<StaffRolePage>());
+        Assert.Equal(2,page.Offset);
+        Assert.Equal("supervisor",Assert.Single(Assert.Single(page.Items).Roles));
+        Assert.Equal("+967*****3456",Assert.Single(page.Items).MaskedPhone);
     }
 }
