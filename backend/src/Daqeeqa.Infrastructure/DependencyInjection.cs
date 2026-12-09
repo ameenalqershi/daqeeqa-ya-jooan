@@ -18,6 +18,7 @@ public static class DependencyInjection
         services.AddScoped<ISessionService, PostgresSessionService>();
         services.AddScoped<Daqeeqa.Application.Catalog.ICatalogReader,Daqeeqa.Infrastructure.Catalog.PostgresCatalogReader>();
         services.AddScoped<Daqeeqa.Application.Catalog.ICustomerCatalogReader,Daqeeqa.Infrastructure.Catalog.PostgresCustomerCatalogReader>();
+        services.AddScoped<Daqeeqa.Application.Catalog.ICatalogAdministration,Daqeeqa.Infrastructure.Catalog.PostgresCatalogAdministration>();
         services.AddScoped<IProfileService, PostgresProfileService>();
         services.AddScoped<IUserPreferences, PostgresUserPreferences>();
         services.AddScoped<ICourierOwnProfile, PostgresCourierOwnProfile>();

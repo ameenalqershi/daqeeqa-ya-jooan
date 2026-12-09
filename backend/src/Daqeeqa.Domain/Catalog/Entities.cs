@@ -5,12 +5,12 @@ public sealed class Restaurant
 {
     public Guid Id { get; init; } = Guid.NewGuid();
     public uint Version { get; private set; }
-    public required string Name { get; init; }
-    public string? Phone { get; init; }
-    public string? Address { get; init; }
+    public required string Name { get; set; }
+    public string? Phone { get; set; }
+    public string? Address { get; set; }
     public required string Status { get; set; }
-    public decimal Latitude { get; init; }
-    public decimal Longitude { get; init; }
+    public decimal? Latitude { get; init; }
+    public decimal? Longitude { get; init; }
     public DateTimeOffset CreatedAt { get; init; }
 }
 
@@ -27,9 +27,9 @@ public sealed class Category
 {
     public Guid Id { get; init; } = Guid.NewGuid();
     public uint Version { get; private set; }
-    public required string Name { get; init; }
+    public required string Name { get; set; }
     public bool IsActive { get; set; }
-    public int SortOrder { get; init; }
+    public int SortOrder { get; set; }
 }
 
 public sealed class Meal

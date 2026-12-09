@@ -2,7 +2,7 @@ namespace Daqeeqa.Domain.Identity;
 
 public enum StaffPermission
 {
-    ReadCustomers, ReadCouriers, ManageCouriers, ManageStaff, SuspendAccounts, ReadFinance, ApproveSettlement, ReviewCourierIdentity
+    ReadCustomers, ReadCouriers, ManageCouriers, ManageStaff, SuspendAccounts, ReadFinance, ApproveSettlement, ReviewCourierIdentity, ManageCatalog
 }
 
 /// <summary>Audience membership alone grants no administrative capability. Subroles are additive and deny by default.</summary>
