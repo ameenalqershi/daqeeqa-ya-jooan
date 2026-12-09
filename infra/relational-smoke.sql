@@ -11,7 +11,7 @@ BEGIN
     SELECT count(*) INTO tables_count FROM information_schema.tables
       WHERE table_schema IN ('identity','geography','catalog','ordering','delivery','finance','support','notifications','operations')
         AND table_type = 'BASE TABLE';
-    IF tables_count <> 37 THEN RAISE EXCEPTION 'Expected 37 tables, got %', tables_count; END IF;
+    IF tables_count <> 38 THEN RAISE EXCEPTION 'Expected 38 tables, got %', tables_count; END IF;
     INSERT INTO identity.users ("Id","Phone","Name","Status","CreatedAt") VALUES (u,'synthetic-phone','Synthetic','Test',now());
     BEGIN
         INSERT INTO identity.users ("Id","Phone","Name","Status","CreatedAt") VALUES (gen_random_uuid(),'synthetic-phone','Duplicate','Test',now());
@@ -62,4 +62,4 @@ BEGIN
     END;
 END $$;
 ROLLBACK;
-SELECT '37 tables and relational constraints verified' AS result;
+SELECT '38 tables and relational constraints verified' AS result;

@@ -321,6 +321,10 @@ namespace Daqeeqa.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("Id")
                         .HasColumnType("uuid");
 
+                    b.Property<string>("Address")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -361,6 +365,42 @@ namespace Daqeeqa.Infrastructure.Persistence.Migrations
                             t.HasCheckConstraint("ck_restaurants_1", "\"Latitude\" BETWEEN -90 AND 90");
 
                             t.HasCheckConstraint("ck_restaurants_2", "\"Longitude\" BETWEEN -180 AND 180");
+                        });
+                });
+
+            modelBuilder.Entity("Daqeeqa.Domain.Catalog.RestaurantOpeningInterval", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Day")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("EndMinute")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("RestaurantId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("StartMinute")
+                        .HasColumnType("integer");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("RestaurantId", "Day", "StartMinute")
+                        .IsUnique();
+
+                    b.ToTable("restaurant_opening_intervals", "catalog", t =>
+                        {
+                            t.HasCheckConstraint("ck_restaurant_hours_day", "\"Day\" BETWEEN 0 AND 6");
+
+                            t.HasCheckConstraint("ck_restaurant_hours_range", "\"StartMinute\" BETWEEN 0 AND 1439 AND \"EndMinute\" BETWEEN 0 AND 1440 AND \"StartMinute\" <> \"EndMinute\"");
                         });
                 });
 
@@ -1696,6 +1736,15 @@ namespace Daqeeqa.Infrastructure.Persistence.Migrations
                     b.HasOne("Daqeeqa.Domain.Catalog.Meal", null)
                         .WithMany()
                         .HasForeignKey("MealId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Daqeeqa.Domain.Catalog.RestaurantOpeningInterval", b =>
+                {
+                    b.HasOne("Daqeeqa.Domain.Catalog.Restaurant", null)
+                        .WithMany()
+                        .HasForeignKey("RestaurantId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });
