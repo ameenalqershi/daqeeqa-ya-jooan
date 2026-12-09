@@ -19,7 +19,7 @@ public sealed class Menu
     public Guid Id { get; init; } = Guid.NewGuid();
     public uint Version { get; private set; }
     public Guid RestaurantId { get; init; }
-    public required string Name { get; init; }
+    public required string Name { get; set; }
     public bool IsActive { get; set; }
 }
 
@@ -37,10 +37,10 @@ public sealed class Meal
     public Guid Id { get; init; } = Guid.NewGuid();
     public uint Version { get; private set; }
     public Guid MenuId { get; init; }
-    public Guid CategoryId { get; init; }
-    public required string Name { get; init; }
-    public string? Description { get; init; }
-    public long AmountMinor { get; init; }
+    public Guid CategoryId { get; set; }
+    public required string Name { get; set; }
+    public string? Description { get; set; }
+    public long AmountMinor { get; set; }
     public required string Currency { get; init; }
     public bool IsAvailable { get; set; }
     public string? ImageKey { get; init; }
@@ -51,9 +51,9 @@ public sealed class OptionGroup
     public Guid Id { get; init; } = Guid.NewGuid();
     public uint Version { get; private set; }
     public Guid MealId { get; init; }
-    public required string Name { get; init; }
-    public int MinSelections { get; init; }
-    public int MaxSelections { get; init; }
+    public required string Name { get; set; }
+    public int MinSelections { get; set; }
+    public int MaxSelections { get; set; }
 }
 
 public sealed class MealOption
@@ -61,8 +61,8 @@ public sealed class MealOption
     public Guid Id { get; init; } = Guid.NewGuid();
     public uint Version { get; private set; }
     public Guid OptionGroupId { get; init; }
-    public required string Name { get; init; }
-    public long AmountMinor { get; init; }
+    public required string Name { get; set; }
+    public long AmountMinor { get; set; }
     public required string Currency { get; init; }
     public bool IsAvailable { get; set; }
 }
