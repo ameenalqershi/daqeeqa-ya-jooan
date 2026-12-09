@@ -29,26 +29,39 @@ public sealed class PostgresCatalogReader(DaqeeqaDbContext db):ICatalogReader
         return CatalogPaging.Slice(rows,offset,pageSize);
     }
 
-    private IQueryable<MealRead> Meals() =>
+    private sealed record MealRow { public required Meal Meal { get; init; } public Guid RestaurantId { get; init; } }
+
+    private IQueryable<MealRow> Meals() =>
         from meal in db.Set<Meal>().AsNoTracking()
         join menu in db.Set<Menu>() on meal.MenuId equals menu.Id
         join category in db.Set<Category>() on meal.CategoryId equals category.Id
         where menu.IsActive&&category.IsActive
-        select new MealRead(meal.Id,menu.RestaurantId,meal.CategoryId,meal.Name,meal.Description,
-            meal.AmountMinor,meal.Currency,meal.IsAvailable,meal.ImageKey);
+        select new MealRow { Meal=meal, RestaurantId=menu.RestaurantId };
+
+    private static IQueryable<MealRead> Project(IQueryable<MealRow> rows) => rows.Select(r=>new MealRead(
+        r.Meal.Id,r.RestaurantId,r.Meal.CategoryId,r.Meal.Name,r.Meal.Description,r.Meal.AmountMinor,
+        r.Meal.Currency,r.Meal.IsAvailable,r.Meal.ImageKey));
+
+    internal IQueryable<MealRead> MealPageQuery(Guid restaurantId,Guid? categoryId,int offset,int pageSize)
+    {
+        Check(offset,pageSize);
+        var query=Meals().Where(m=>m.RestaurantId==restaurantId&&(!categoryId.HasValue||m.Meal.CategoryId==categoryId))
+            .OrderBy(m=>m.Meal.Name).ThenBy(m=>m.Meal.Id).Skip(offset).Take(pageSize+1);
+        return Project(query);
+    }
+
+    internal IQueryable<MealRead> MealDetailQuery(Guid mealId) => Project(Meals().Where(m=>m.Meal.Id==mealId));
 
     public async Task<CatalogPage<MealRead>> MealsAsync(Guid restaurantId,Guid? categoryId,int offset,int pageSize,CancellationToken ct)
     {
-        Check(offset,pageSize);
-        var rows=await Meals().Where(m=>m.RestaurantId==restaurantId&&(!categoryId.HasValue||m.CategoryId==categoryId))
-            .OrderBy(m=>m.Name).ThenBy(m=>m.Id).Skip(offset).Take(pageSize+1).ToListAsync(ct);
+        var rows=await MealPageQuery(restaurantId,categoryId,offset,pageSize).ToListAsync(ct);
         return CatalogPaging.Slice(rows,offset,pageSize);
     }
 
     public async Task<MealDetailRead?> MealAsync(Guid mealId,CancellationToken ct)
     {
         await using var tx=await db.Database.BeginTransactionAsync(System.Data.IsolationLevel.RepeatableRead,ct);
-        var meal=await Meals().SingleOrDefaultAsync(m=>m.Id==mealId,ct);
+        var meal=await MealDetailQuery(mealId).SingleOrDefaultAsync(ct);
         if(meal is null)return null;
         var groups=await db.Set<OptionGroup>().AsNoTracking().Where(g=>g.MealId==mealId).OrderBy(g=>g.Id).ToListAsync(ct);
         var ids=groups.Select(g=>g.Id).ToArray();
