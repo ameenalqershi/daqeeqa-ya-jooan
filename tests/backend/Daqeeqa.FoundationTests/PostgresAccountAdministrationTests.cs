@@ -125,6 +125,10 @@ public sealed class PostgresAccountAdministrationTests
                 var staff=Assert.IsType<AccountSummary>(created.Account);
                 staffId=staff.Id;version=staff.Version;
                 Assert.Equal(AccountOutcome.Success,created.Outcome);
+                Assert.Equal("Active",staff.Status);
+                Assert.NotEqual(staffPhone,staff.MaskedPhone);
+                Assert.Equal(AccountOutcome.Conflict,(await service.CreateAsync(actor,new("Duplicate",staffPhone,null,"Synthetic-only-123","accountant",null),"duplicate",default)).Outcome);
+                Assert.True(await new PostgresStaffPermissionService(db).AllowsAsync(staffId,StaffPermission.ManageCouriers,default));
             }
             await using(var db=Db())
             {
@@ -133,6 +137,8 @@ public sealed class PostgresAccountAdministrationTests
                 var result=await service.ChangeRoleAsync(actor,staffId,"support",version,"role-change",default);
                 Assert.Equal(AccountOutcome.Success,result.Outcome);
                 Assert.NotEqual(version,result.Account!.Version);
+                Assert.False(await new PostgresStaffPermissionService(db).AllowsAsync(staffId,StaffPermission.ManageCouriers,default));
+                Assert.Equal(AccountOutcome.Conflict,(await service.ChangeRoleAsync(actor,staffId,"accountant",version,"stale",default)).Outcome);
             }
             await using(var db=Db())
             {
@@ -148,6 +154,7 @@ public sealed class PostgresAccountAdministrationTests
                 Assert.Null((await db.Set<User>().SingleAsync(u=>u.Id==courier.Id)).StaffPasswordHash);
                 Assert.Equal(AccountOutcome.Invalid,(await Service(db).SetStatusAsync(actor,courier.Id,"Active",courier.Version,"bypass",default)).Outcome);
                 Assert.Null(await new PostgresSessionService(db,new Clock()).IssueForVerifiedUserAsync(courier.Id,AuthAudience.Courier,default));
+                Assert.Equal(3,await db.Set<AuditEntry>().CountAsync(a=>a.ActorId==actor));
             }
         }
         finally

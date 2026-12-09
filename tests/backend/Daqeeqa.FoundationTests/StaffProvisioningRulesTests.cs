@@ -14,7 +14,9 @@ public sealed class StaffProvisioningRulesTests
     [InlineData("admin",false)]
     [InlineData("courier",false)]
     [InlineData("customer",false)]
-    public void OnlyExplicitStaffSubrolesAreAssignable(string role,bool allowed)
+    [InlineData("ADMINISTRATOR",false)]
+    [InlineData(null,false)]
+    public void OnlyExplicitStaffSubrolesAreAssignable(string? role,bool allowed)
         =>Assert.Equal(allowed,StaffProvisioningRules.IsStaffRole(role));
 
     [Fact]
@@ -40,4 +42,13 @@ public sealed class StaffProvisioningRulesTests
         Assert.NotEqual(a,b);
         Assert.DoesNotContain("SYNTHETIC123",a);
     }
+    [Theory]
+    [InlineData("motorcycle",true)]
+    [InlineData("  سيارة  ",true)]
+    [InlineData("",false)]
+    [InlineData("   ",false)]
+    [InlineData(null,false)]
+    [InlineData("invalid\nvalue",false)]
+    public void VehicleFieldRejectsInvalidValues(string? vehicle,bool expected)
+        =>Assert.Equal(expected,StaffProvisioningRules.IsValidVehicle(vehicle));
 }
