@@ -1,3 +1,6 @@
+using Daqeeqa.Application.Catalog;
+using Daqeeqa.Domain.Catalog;
+using Daqeeqa.Infrastructure.Catalog;
 using Microsoft.Extensions.Configuration;
 using Daqeeqa.Application.Identity;
 using Daqeeqa.Application.Time;
@@ -69,6 +72,42 @@ public sealed class PostgresAccountAdministrationTests
             var staffDetails=Assert.IsType<AccountDirectoryDetail>((await details.GetAsync(adminA,supervisor,AccountGroup.Staff,default)).Detail);
             Assert.Equal("supervisor",Assert.Single(staffDetails.Roles));
             Assert.Equal(AccountOutcome.NotFound,(await details.GetAsync(adminA,customer,AccountGroup.Staff,default)).Outcome);
+            // Real PostgreSQL role memberships, not a substituted permission service.
+            var directory=new PostgresAdminCatalogDirectory(db,new PostgresStaffPermissionService(db));
+            var prefix="Admin catalog "+Guid.NewGuid().ToString("N");
+            var restaurant=new Restaurant{Name=prefix,Status="Draft",CreatedAt=DateTimeOffset.UtcNow};
+            var category=new Category{Name=prefix,IsActive=false,SortOrder=0};
+            var menu=new Menu{RestaurantId=restaurant.Id,Name=prefix,IsActive=false};
+            var meal=new Meal{MenuId=menu.Id,CategoryId=category.Id,Name=prefix+" A%_literal",Currency="YER",AmountMinor=100,IsAvailable=false};
+            var other=new Meal{MenuId=menu.Id,CategoryId=category.Id,Name=prefix+" B",Currency="YER",AmountMinor=200,IsAvailable=true};
+            db.AddRange(restaurant,category,menu,meal,other);
+            await db.SaveChangesAsync();
+            var restaurants=Assert.IsType<CatalogPage<RestaurantDirectoryItem>>((await directory.RestaurantsAsync(adminA,prefix,0,1,default)).Value);
+            Assert.Equal("Draft",Assert.Single(restaurants.Items).Status);
+            Assert.False(restaurants.HasMore);
+            var cats=Assert.IsType<CatalogPage<CategoryAdminView>>((await directory.CategoriesAsync(adminA,prefix,0,1,default)).Value);
+            Assert.False(Assert.Single(cats.Items).IsActive);
+            var menus=Assert.IsType<CatalogPage<MenuAdminView>>((await directory.MenusAsync(adminA,restaurant.Id,null,0,1,default)).Value);
+            Assert.False(Assert.Single(menus.Items).IsActive);
+            var page=Assert.IsType<CatalogPage<MealDirectoryItem>>((await directory.MealsAsync(adminA,restaurant.Id,category.Id,prefix,0,1,default)).Value);
+            Assert.True(page.HasMore);
+            Assert.Equal(meal.Id,Assert.Single(page.Items).Id);
+            Assert.False(Assert.Single(page.Items).IsAvailable);
+            var next=Assert.IsType<CatalogPage<MealDirectoryItem>>((await directory.MealsAsync(adminA,restaurant.Id,category.Id,prefix,1,1,default)).Value);
+            Assert.Equal(other.Id,Assert.Single(next.Items).Id);
+            Assert.False(next.HasMore);
+            var exact=Assert.IsType<CatalogPage<MealDirectoryItem>>((await directory.MealsAsync(adminA,restaurant.Id,category.Id,prefix+" A%_",0,10,default)).Value);
+            Assert.Equal(meal.Id,Assert.Single(exact.Items).Id);
+            Assert.Equal(CatalogWriteOutcome.NotFound,(await directory.MenusAsync(adminA,Guid.NewGuid(),null,0,10,default)).Outcome);
+            Assert.Equal(CatalogWriteOutcome.Invalid,(await directory.RestaurantsAsync(adminA,null,0,101,default)).Outcome);
+            foreach(var denied in new[]{supervisor,accountant,customer,Guid.NewGuid()})
+            {
+                Assert.Equal(CatalogWriteOutcome.Forbidden,(await directory.RestaurantsAsync(denied,null,0,10,default)).Outcome);
+                Assert.Equal(CatalogWriteOutcome.Forbidden,(await directory.CategoriesAsync(denied,null,0,10,default)).Outcome);
+                Assert.Equal(CatalogWriteOutcome.Forbidden,(await directory.MenusAsync(denied,restaurant.Id,null,0,10,default)).Outcome);
+                Assert.Equal(CatalogWriteOutcome.Forbidden,(await directory.MealsAsync(denied,restaurant.Id,category.Id,null,0,10,default)).Outcome);
+            }
+
         }
         var correlation=Guid.NewGuid().ToString();
         AccountSummary blocked;
@@ -107,6 +146,13 @@ public sealed class PostgresAccountAdministrationTests
         var survivor=results[0].Outcome==AccountOutcome.Success?adminA:adminB;
         var survivorVersion=survivor==adminA?aVersion:bVersion;
         Assert.Equal(AccountOutcome.LastAdministrator,(await Block(survivor,survivor,survivorVersion)).Outcome);
+        await using(var db=Db())
+        {
+            var directory=new PostgresAdminCatalogDirectory(db,new PostgresStaffPermissionService(db));
+            var suspended=survivor==adminA?adminB:adminA;
+            Assert.Equal(CatalogWriteOutcome.Forbidden,(await directory.RestaurantsAsync(suspended,null,0,10,default)).Outcome);
+            Assert.Equal(CatalogWriteOutcome.Success,(await directory.RestaurantsAsync(survivor,null,0,10,default)).Outcome);
+        }
     }
     [Fact]
     public async Task ProvisioningUsesExplicitRolesAndPendingCourierIdentity()

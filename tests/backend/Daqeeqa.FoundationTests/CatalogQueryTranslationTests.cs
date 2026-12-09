@@ -53,4 +53,19 @@ public sealed class CatalogQueryTranslationTests
     {
         public DateTimeOffset UtcNow=>DateTimeOffset.UtcNow;
     }
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void AdminDirectoryFiltersAndPagesBeforeProjection(bool scoped)
+    {
+        using var db=Db();
+        var directory=new PostgresAdminCatalogDirectory(db,new Daqeeqa.Infrastructure.Identity.PostgresStaffPermissionService(db));
+        var sql=directory.MealQuery(scoped?Guid.NewGuid():null,scoped?Guid.NewGuid():null,"A%_",2,3).ToQueryString();
+        Assert.Contains("ILIKE",sql,StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("ORDER BY",sql);
+        Assert.Contains("LIMIT",sql);
+        Assert.Contains("OFFSET",sql);
+        Assert.Contains("RestaurantId",sql);
+        Assert.DoesNotContain("IsActive",sql);
+    }
 }
