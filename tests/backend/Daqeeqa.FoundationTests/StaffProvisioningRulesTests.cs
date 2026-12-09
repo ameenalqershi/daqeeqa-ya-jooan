@@ -41,6 +41,11 @@ public sealed class StaffProvisioningRulesTests
         Assert.StartsWith("v1.",a);
         Assert.NotEqual(a,b);
         Assert.DoesNotContain("SYNTHETIC123",a);
+        Assert.True(CourierIdentityProtector.Matches(config,a,"SYNTHETIC123",owner));
+        Assert.False(CourierIdentityProtector.Matches(config,a,"SYNTHETIC124",owner));
+        Assert.Null(CourierIdentityProtector.Matches(config,a,"SYNTHETIC123",Guid.NewGuid()));
+        Assert.Null(CourierIdentityProtector.Matches(empty,a,"SYNTHETIC123",owner));
+        Assert.Null(CourierIdentityProtector.Matches(config,"v1.invalid!","SYNTHETIC123",owner));
     }
     [Theory]
     [InlineData("motorcycle",true)]

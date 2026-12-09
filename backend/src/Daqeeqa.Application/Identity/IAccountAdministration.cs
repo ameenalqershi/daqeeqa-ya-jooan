@@ -12,3 +12,8 @@ public interface IAccountAdministration
     Task<AccountPage?> ListAsync(Guid actorId,AccountGroup group,int offset,int pageSize,CancellationToken ct);
     Task<AccountResult> SetStatusAsync(Guid actorId,Guid targetId,string status,string version,string correlationId,CancellationToken ct);
 }
+
+public interface IPendingCourierRestoration
+{
+    Task<AccountResult> RestorePendingAsync(Guid actorId,Guid targetId,string version,string correlationId,CancellationToken ct);
+}

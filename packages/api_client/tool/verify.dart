@@ -77,6 +77,12 @@ Future<void> main() async {
       check(reopened.reviewStatus == 'Pending' && reopened.accountStatus == 'Pending');
       check(transport.last!.path == '/api/v1/admin/couriers/synthetic/review/reopen' && transport.body!['reopen'] == true && transport.version == '"v1"');
     }
+    if (consumer == 'admin') {
+      transport.response = const ApiResponse(200, '{"id":"synthetic","name":"Synthetic","maskedPhone":"+967*****3456","status":"Pending","version":"v2"}');
+      final restored = await api.restorePendingCourier(const RestorePendingCourierRequest(restore:true),'synthetic-access','synthetic','"v1"');
+      check(restored.status == 'Pending' && transport.last!.path == '/api/v1/admin/couriers/synthetic/restore-pending');
+      check(transport.version == '"v1"' && transport.body!['restore'] == true);
+    }
     print('$consumer consumer probe passed');
   }
   check(Money.fromJson({'amountMinor': 9000000000, 'currency':'YER'}).amountMinor == 9000000000);

@@ -8,7 +8,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Daqeeqa.Infrastructure.Identity;
 
-public sealed class PostgresAccountAdministration(DaqeeqaDbContext db,IClock clock,IStaffPermissionService permissions) : IAccountAdministration
+public sealed class PostgresAccountAdministration(DaqeeqaDbContext db,IClock clock,IStaffPermissionService permissions) : IAccountAdministration, IPendingCourierRestoration
 {
     private static string Version(uint version) =>
         Convert.ToBase64String(System.Text.Encoding.ASCII.GetBytes(version.ToString(CultureInfo.InvariantCulture)));
@@ -35,9 +35,14 @@ public sealed class PostgresAccountAdministration(DaqeeqaDbContext db,IClock clo
         return new(users.Take(pageSize).Select(View).ToArray(),offset,users.Count>pageSize);
     }
 
-    public async Task<AccountResult> SetStatusAsync(Guid actorId,Guid targetId,string status,string version,string correlationId,CancellationToken ct)
+    public Task<AccountResult> SetStatusAsync(Guid actorId,Guid targetId,string status,string version,string correlationId,CancellationToken ct)
+        =>status is "Active" or "Blocked"? ChangeStatusAsync(actorId,targetId,status,version,correlationId,ct):Task.FromResult(new AccountResult(AccountOutcome.Invalid));
+    public Task<AccountResult> RestorePendingAsync(Guid actorId,Guid targetId,string version,string correlationId,CancellationToken ct)
+        =>ChangeStatusAsync(actorId,targetId,"Pending",version,correlationId,ct);
+
+    private async Task<AccountResult> ChangeStatusAsync(Guid actorId,Guid targetId,string status,string version,string correlationId,CancellationToken ct)
     {
-        if (actorId == Guid.Empty || targetId == Guid.Empty || status is not ("Active" or "Blocked") ||
+        if (actorId == Guid.Empty || targetId == Guid.Empty || status is not ("Active" or "Blocked" or "Pending") ||
             string.IsNullOrWhiteSpace(version) || string.IsNullOrWhiteSpace(correlationId) || correlationId.Length>128)
             return new(AccountOutcome.Invalid);
         await using var tx = await db.Database.BeginTransactionAsync(System.Data.IsolationLevel.ReadCommitted,ct);
@@ -53,6 +58,15 @@ public sealed class PostgresAccountAdministration(DaqeeqaDbContext db,IClock clo
         if (target is null) return new(AccountOutcome.NotFound);
         await db.Entry(target).ReloadAsync(ct);
         if (Version(target.Version)!=version) return new(AccountOutcome.Conflict);
+        if(status=="Pending")
+        {
+            var review=await db.Set<CourierProfile>().Where(c=>c.UserId==targetId).Select(c=>c.Status).SingleOrDefaultAsync(ct);
+            var courierOnly=await UsersWithRole("courier").AnyAsync(id=>id==targetId,ct)
+                && !await UsersWithRole("admin").AnyAsync(id=>id==targetId,ct)
+                && !await UsersWithRole("customer").AnyAsync(id=>id==targetId,ct);
+            if(!CourierReviewPolicy.CanRestorePending(target.Status,review,target.StaffPasswordHash is not null,courierOnly))
+                return new(AccountOutcome.Invalid);
+        }
         if(status=="Active" && await db.Set<CourierProfile>().AnyAsync(c=>c.UserId==targetId && (c.Status!="Approved" || target.StaffPasswordHash==null),ct))
             return new(AccountOutcome.Invalid);
         if (target.Status == status)
@@ -77,7 +91,7 @@ public sealed class PostgresAccountAdministration(DaqeeqaDbContext db,IClock clo
         await db.Set<OtpChallenge>().Where(c=>c.Phone==phone && c.ConsumedAt==null)
             .ExecuteUpdateAsync(set=>set.SetProperty(c=>c.ConsumedAt,now),ct);
         db.Add(new AuditEntry { ActorId=actorId,TargetId=targetId,TargetType="User",
-            Action=status=="Blocked"?"account.blocked":"account.restored",CorrelationId=correlationId,OccurredAt=now });
+            Action=status=="Blocked"?"account.blocked":status=="Pending"?"account.restored_pending":"account.restored",CorrelationId=correlationId,OccurredAt=now });
         try { await db.SaveChangesAsync(ct); }
         catch (DbUpdateConcurrencyException) { return new(AccountOutcome.Conflict); }
         await tx.CommitAsync(ct);

@@ -177,6 +177,19 @@ public sealed class PostgresAccountAdministrationTests
                 Assert.Equal("****23",reopened.MaskedIdentityNumber);
                 Assert.Equal(AccountOutcome.Invalid,(await reviewService.ReopenAsync(actor,courier.Id,reopened.Version,"repeat-reopen",default)).Outcome);
                 Assert.Equal(1,await db.Set<AuditEntry>().CountAsync(a=>a.TargetId==courier.Id&&a.Action=="courier.identity.reopened"));
+                var administration=new PostgresAccountAdministration(db,new Clock(),new PostgresStaffPermissionService(db));
+                var blocked=Assert.IsType<AccountSummary>((await administration.SetStatusAsync(actor,courier.Id,"Blocked",reopened.Version,"block-pending",default)).Account);
+                Assert.Equal("Blocked",blocked.Status);
+                Assert.Equal(AccountOutcome.Invalid,(await administration.SetStatusAsync(actor,courier.Id,"Active",blocked.Version,"deny-activation",default)).Outcome);
+                Assert.Equal(AccountOutcome.Invalid,(await administration.SetStatusAsync(actor,courier.Id,"Pending",blocked.Version,"legacy-contract",default)).Outcome);
+                Assert.Equal(AccountOutcome.Forbidden,(await administration.RestorePendingAsync(staffId,courier.Id,blocked.Version,"denied-restore",default)).Outcome);
+                Assert.Equal(AccountOutcome.Conflict,(await administration.RestorePendingAsync(actor,courier.Id,reopened.Version,"stale-restore",default)).Outcome);
+                var restored=Assert.IsType<AccountSummary>((await administration.RestorePendingAsync(actor,courier.Id,blocked.Version,"restore-pending",default)).Account);
+                Assert.Equal("Pending",restored.Status);
+                Assert.NotEqual(blocked.Version,restored.Version);
+                Assert.Equal("Pending",(await reviewService.GetAsync(actor,courier.Id,default)).Review!.ReviewStatus);
+                Assert.Equal(1,await db.Set<AuditEntry>().CountAsync(a=>a.TargetId==courier.Id&&a.Action=="account.restored_pending"));
+
 
             }
         }
