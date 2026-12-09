@@ -73,12 +73,12 @@ public sealed class PostgresAuthenticationFlow(DaqeeqaDbContext db, IClock clock
     {
         var fail = AuthenticationResult<VerificationResult>.Fail("invalid_otp");
         if (challengeId == Guid.Empty || !Enum.IsDefined(audience)) return fail;
-        var phone = await db.Set<OtpChallenge>().Where(c => c.Id == challengeId && c.Audience == audience)
+        var phone = await db.Set<OtpChallenge>().Where(c => c.Id == challengeId && c.Audience == audience && !c.IsCourierEnrollment)
             .Select(c => c.Phone).SingleOrDefaultAsync(ct);
         if (phone is null) return fail;
         await using var tx = await db.Database.BeginTransactionAsync(System.Data.IsolationLevel.ReadCommitted,ct);
         await LockPhone(phone,ct);
-        var challenge = await db.Set<OtpChallenge>().SingleOrDefaultAsync(c => c.Id == challengeId && c.Audience == audience,ct);
+        var challenge = await db.Set<OtpChallenge>().SingleOrDefaultAsync(c => c.Id == challengeId && c.Audience == audience && !c.IsCourierEnrollment,ct);
         if (challenge is null) return fail;
         await db.Entry(challenge).ReloadAsync(ct);
         var now = Now();

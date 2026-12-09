@@ -11,17 +11,22 @@ public sealed class OtpChallenge
     public static readonly TimeSpan ResendCooldown = TimeSpan.FromSeconds(60);
     private OtpChallenge() { }
 
-    public OtpChallenge(Guid id, string phone, AuthAudience audience, string digest, DateTimeOffset now, Guid? staffUserId = null, string? staffCredentialDigest = null)
+    public OtpChallenge(Guid id, string phone, AuthAudience audience, string digest, DateTimeOffset now, Guid? staffUserId = null, string? staffCredentialDigest = null, bool isCourierEnrollment = false)
     {
         if (id == Guid.Empty || !YemenPhone.IsCanonical(phone) || !Enum.IsDefined(audience)
             || digest is null || digest.Length != 64 || !digest.All(Uri.IsHexDigit))
             throw new ArgumentException("Invalid challenge.");
         Id = id; Phone = phone; Audience = audience; CodeDigest = digest;
-        if ((staffUserId.HasValue || staffCredentialDigest is not null)
+        if (isCourierEnrollment)
+        {
+            if (audience != AuthAudience.Courier || staffUserId is null || staffUserId == Guid.Empty || staffCredentialDigest is not null)
+                throw new ArgumentException("Invalid courier enrollment binding.");
+        }
+        else if ((staffUserId.HasValue || staffCredentialDigest is not null)
             && (audience == AuthAudience.Customer || staffUserId is null || staffUserId == Guid.Empty
                 || staffCredentialDigest is not { Length: 64 } || !staffCredentialDigest.All(Uri.IsHexDigit)))
             throw new ArgumentException("Invalid staff binding.");
-        StaffUserId = staffUserId; StaffCredentialDigest = staffCredentialDigest;
+        StaffUserId = staffUserId; StaffCredentialDigest = staffCredentialDigest; IsCourierEnrollment = isCourierEnrollment;
         CreatedAt = now; ExpiresAt = now.Add(Lifetime);
     }
 
@@ -32,6 +37,7 @@ public sealed class OtpChallenge
     public string CodeDigest { get; private set; } = null!;
     public DateTimeOffset CreatedAt { get; private set; }
     public DateTimeOffset ExpiresAt { get; private set; }
+    public bool IsCourierEnrollment { get; private set; }
     public Guid? StaffUserId { get; private set; }
     public string? StaffCredentialDigest { get; private set; }
     public string? RegistrationDigest { get; private set; }

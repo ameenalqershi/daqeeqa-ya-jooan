@@ -823,6 +823,9 @@ namespace Daqeeqa.Infrastructure.Persistence.Migrations
                     b.Property<int>("FailedAttempts")
                         .HasColumnType("integer");
 
+                    b.Property<bool>("IsCourierEnrollment")
+                        .HasColumnType("boolean");
+
                     b.Property<bool>("IsVerified")
                         .HasColumnType("boolean");
 

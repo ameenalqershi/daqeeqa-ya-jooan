@@ -20,6 +20,8 @@ public static class DependencyInjection
         services.AddScoped<IStaffPermissionService, PostgresStaffPermissionService>();
         services.AddScoped<IAccountAdministration, PostgresAccountAdministration>();
         services.AddScoped<IStaffProvisioning, PostgresStaffProvisioning>();
+        services.AddScoped<ICourierReview, PostgresCourierReview>();
+        services.AddScoped<ICourierEnrollment, PostgresCourierEnrollment>();
         services.AddSingleton<IOtpCodeProtector>(_ => new HmacOtpCodeProtector(AuthConfiguration.GetOtpKey(configuration)
             ?? throw new InvalidOperationException("OTP key is not configured.")));
         services.AddScoped<IOtpChallengeStore, PostgresOtpChallengeStore>();
