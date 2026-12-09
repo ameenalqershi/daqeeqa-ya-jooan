@@ -65,8 +65,9 @@ jobs:
     if: needs.mobile-inventory.outputs.has_targets == 'true'
     strategy:
       fail-fast: false
+      max-parallel: 2
       matrix: ${{ fromJSON(needs.mobile-inventory.outputs.matrix) }}
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
     defaults:
       run:
@@ -80,11 +81,49 @@ jobs:
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
+          flutter-version: '3.44.0'
       - run: flutter pub get
       - run: flutter analyze --fatal-infos
       - run: flutter test
-      - if: matrix.kind == 'app'
-        run: flutter build apk --debug
+      - uses: actions/upload-artifact@v4
+        if: matrix.name == 'design_system' && success()
+        with:
+          name: design-system-preview
+          path: packages/design_system/build/visual-evidence/catalog.png
+          if-no-files-found: error
+      - name: Build and test internal Widgetbook
+        if: matrix.name == 'design_system'
+        working-directory: packages/design_system/example
+        run: |
+          flutter pub get
+          flutter analyze --fatal-infos
+          flutter test
+          flutter build web --no-wasm-dry-run
+      - uses: actions/upload-artifact@v4
+        if: matrix.name == 'design_system' && success()
+        with:
+          name: design-system-widgetbook
+          path: packages/design_system/example/build/web/
+          if-no-files-found: error
+      - name: Configure Gradle dependency cache
+        if: matrix.kind == 'app'
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-read-only: ${{ github.ref != 'refs/heads/main' }}
+      - name: Configure Maven Central mirror
+        if: matrix.kind == 'app'
+        run: |
+          mkdir -p "$HOME/.gradle/init.d"
+          cp "$GITHUB_WORKSPACE/tooling/android/central-mirror.init.gradle" "$HOME/.gradle/init.d/daqeeqa-central.gradle"
+      - name: Build Android debug APK
+        if: matrix.kind == 'app'
+        run: bash "$GITHUB_WORKSPACE/tooling/android/build-debug.sh"
+      - uses: actions/upload-artifact@v4
+        if: matrix.kind == 'app' && success()
+        with:
+          name: ${{ matrix.name }}-debug-apk
+          path: ${{ matrix.dir }}/build/app/outputs/flutter-apk/app-debug.apk
+          if-no-files-found: error
   foundation-quality:
     needs: [backend-evidence, mobile-inventory, flutter-targets]
     if: always()
