@@ -372,6 +372,9 @@ public sealed class ProfileApiTests
         Assert.Equal(Owner,Assert.Single(mealPage.Items).CategoryId);
         var restaurant=Assert.IsType<RestaurantAdminView>(await client.GetFromJsonAsync<RestaurantAdminView>(root+"/restaurants/"+Owner));
         Assert.Equal(DayOfWeek.Saturday,Assert.Single(restaurant.Hours).Day);
+        using var restaurantJson=System.Text.Json.JsonDocument.Parse(await client.GetStringAsync(root+"/restaurants/"+Owner));
+        var interval=restaurantJson.RootElement.GetProperty("hours")[0];
+        Assert.Equal(new[]{"day","endMinute","startMinute"},interval.EnumerateObject().Select(p=>p.Name).OrderBy(n=>n).ToArray());
         var meal=Assert.IsType<MealAdminView>(await client.GetFromJsonAsync<MealAdminView>(root+"/meals/"+Owner));
         Assert.False(Assert.Single(Assert.Single(meal.Groups).Options).IsAvailable);
         Assert.Equal(HttpStatusCode.MethodNotAllowed,(await client.PostAsJsonAsync(root+"/restaurants",new {name="Synthetic"})).StatusCode);

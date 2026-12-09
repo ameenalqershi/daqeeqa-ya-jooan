@@ -3,6 +3,9 @@ using Daqeeqa.Application.Catalog;
 
 namespace Daqeeqa.Api.Catalog;
 
+public sealed record AdminOpeningIntervalResponse(int Day,int StartMinute,int EndMinute);
+public sealed record AdminRestaurantResponse(Guid Id,string Name,string? Phone,string? Address,string Status,string Version,IReadOnlyList<AdminOpeningIntervalResponse> Hours);
+
 public static class AdminCatalogEndpoints
 {
     public static void MapAdminCatalog(this WebApplication app)
@@ -26,7 +29,9 @@ public static class AdminCatalogEndpoints
             return await List(ctx,q,offset,pageSize,(actor,term)=>service.MealsAsync(actor,restaurant,category,term,offset,pageSize,ct));
         }).WithName("listAdminMeals");
         group.MapGet("/restaurants/{id:guid}",(Guid id,HttpContext ctx,ICatalogAdministration service,CancellationToken ct)
-            =>Detail(ctx,id,actor=>service.GetRestaurantAsync(actor,id,ct),value=>value.Version))
+            =>Detail(ctx,id,actor=>service.GetRestaurantAsync(actor,id,ct),value=>value.Version,
+                value=>new AdminRestaurantResponse(value.Id,value.Name,value.Phone,value.Address,value.Status,value.Version,
+                    value.Hours.Select(h=>new AdminOpeningIntervalResponse((int)h.Day,h.StartMinute,h.EndMinute)).ToArray())))
             .WithName("getAdminRestaurant");
         group.MapGet("/categories/{id:guid}",(Guid id,HttpContext ctx,ICatalogAdministration service,CancellationToken ct)
             =>Detail(ctx,id,actor=>service.GetCategoryAsync(actor,id,ct),value=>value.Version))
@@ -56,14 +61,14 @@ public static class AdminCatalogEndpoints
         return result is {Outcome:CatalogWriteOutcome.Success,Value:{ } page}?Results.Ok(page):Error(result.Outcome);
     }
 
-    private static async Task<IResult> Detail<T>(HttpContext ctx,Guid id,Func<Guid,Task<CatalogWriteResult<T>>> read,Func<T,string> version) where T:class
+    private static async Task<IResult> Detail<T>(HttpContext ctx,Guid id,Func<Guid,Task<CatalogWriteResult<T>>> read,Func<T,string> version,Func<T,object>? project=null) where T:class
     {
         if(!Guid.TryParse(ctx.User.FindFirstValue(ClaimTypes.NameIdentifier),out var actor))return Results.Unauthorized();
         if(id==Guid.Empty)return Results.BadRequest();
         var result=await read(actor);
         if(result is not {Outcome:CatalogWriteOutcome.Success,Value:{ } value})return Error(result.Outcome);
         ctx.Response.Headers.ETag=string.Concat('"',version(value),'"');
-        return Results.Ok(value);
+        return Results.Ok(project is null?value:project(value));
     }
 
     private static IResult Error(CatalogWriteOutcome outcome)=>outcome switch
