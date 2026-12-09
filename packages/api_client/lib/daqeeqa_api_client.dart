@@ -566,6 +566,94 @@ final class CourierEnrollmentResult {
 }
 
 
+final class UpdatePreferencesRequest {
+  final String language;
+  final bool notificationsEnabled;
+  final bool reduceMotion;
+  final bool? locationEnabled;
+  const UpdatePreferencesRequest({required this.language, required this.notificationsEnabled, required this.reduceMotion, this.locationEnabled});
+  factory UpdatePreferencesRequest.fromJson(Map<String, dynamic> json) {
+    if (!["ar"].contains(json['language'])) { throw FormatException('Invalid language'); }
+    return UpdatePreferencesRequest(
+      language: json['language'] as String,
+      notificationsEnabled: json['notificationsEnabled'] as bool,
+      reduceMotion: json['reduceMotion'] as bool,
+      locationEnabled: json['locationEnabled'] == null ? null : json['locationEnabled'] as bool,
+    );
+  }
+  Map<String, dynamic> toJson() => {
+    'language': language,
+    'notificationsEnabled': notificationsEnabled,
+    'reduceMotion': reduceMotion,
+    'locationEnabled': locationEnabled == null ? null : locationEnabled!,
+  };
+}
+
+
+final class UserPreferences {
+  final String language;
+  final bool notificationsEnabled;
+  final bool reduceMotion;
+  final bool? locationEnabled;
+  final String version;
+  const UserPreferences({required this.language, required this.notificationsEnabled, required this.reduceMotion, this.locationEnabled, required this.version});
+  factory UserPreferences.fromJson(Map<String, dynamic> json) {
+    if (!["ar"].contains(json['language'])) { throw FormatException('Invalid language'); }
+    return UserPreferences(
+      language: json['language'] as String,
+      notificationsEnabled: json['notificationsEnabled'] as bool,
+      reduceMotion: json['reduceMotion'] as bool,
+      locationEnabled: json['locationEnabled'] == null ? null : json['locationEnabled'] as bool,
+      version: json['version'] as String,
+    );
+  }
+  Map<String, dynamic> toJson() => {
+    'language': language,
+    'notificationsEnabled': notificationsEnabled,
+    'reduceMotion': reduceMotion,
+    'locationEnabled': locationEnabled == null ? null : locationEnabled!,
+    'version': version,
+  };
+}
+
+
+final class CourierDocumentStatus {
+  final String kind;
+  final String maskedNumber;
+  final String status;
+  const CourierDocumentStatus({required this.kind, required this.maskedNumber, required this.status});
+  factory CourierDocumentStatus.fromJson(Map<String, dynamic> json) {
+    return CourierDocumentStatus(
+      kind: json['kind'] as String,
+      maskedNumber: json['maskedNumber'] as String,
+      status: json['status'] as String,
+    );
+  }
+  Map<String, dynamic> toJson() => {
+    'kind': kind,
+    'maskedNumber': maskedNumber,
+    'status': status,
+  };
+}
+
+
+final class CourierOwnProfile {
+  final String vehicleType;
+  final List<CourierDocumentStatus> documents;
+  const CourierOwnProfile({required this.vehicleType, required this.documents});
+  factory CourierOwnProfile.fromJson(Map<String, dynamic> json) {
+    return CourierOwnProfile(
+      vehicleType: json['vehicleType'] as String,
+      documents: (json['documents'] as List<dynamic>).map((item) => CourierDocumentStatus.fromJson(item as Map<String, dynamic>)).toList(),
+    );
+  }
+  Map<String, dynamic> toJson() => {
+    'vehicleType': vehicleType,
+    'documents': documents.map((item) => item.toJson()).toList(),
+  };
+}
+
+
 final class ApiResponse {
   final int statusCode;
   final String body;
@@ -867,5 +955,38 @@ final class DaqeeqaApiClient {
       throw ApiException(response.statusCode, problem);
     }
     return CourierEnrollmentResult.fromJson(jsonDecode(response.body) as Map<String, dynamic>);
+  }
+  Future<UserPreferences> getOwnPreferences(String accessToken) async {
+    final authorized = transport;
+    if (authorized is! ApiAuthorizedTransport) { throw StateError('Transport does not support authenticated requests'); }
+    final response = await authorized.authorizedGet(baseUri.resolve('/api/v1/me/preferences'), accessToken);
+    if (response.statusCode != 200) {
+      ApiProblem? problem;
+      try { problem = ApiProblem.fromJson(jsonDecode(response.body) as Map<String, dynamic>); } catch (_) { /* Non-contract gateway response. */ }
+      throw ApiException(response.statusCode, problem);
+    }
+    return UserPreferences.fromJson(jsonDecode(response.body) as Map<String, dynamic>);
+  }
+  Future<UserPreferences> updateOwnPreferences(UpdatePreferencesRequest input, String accessToken, String ifMatch) async {
+    final authorized = transport;
+    if (authorized is! ApiAuthorizedTransport) { throw StateError('Transport does not support authenticated requests'); }
+    final response = await authorized.authorizedPatch(baseUri.resolve('/api/v1/me/preferences'), accessToken, ifMatch, input.toJson());
+    if (response.statusCode != 200) {
+      ApiProblem? problem;
+      try { problem = ApiProblem.fromJson(jsonDecode(response.body) as Map<String, dynamic>); } catch (_) { /* Non-contract gateway response. */ }
+      throw ApiException(response.statusCode, problem);
+    }
+    return UserPreferences.fromJson(jsonDecode(response.body) as Map<String, dynamic>);
+  }
+  Future<CourierOwnProfile> getOwnCourierProfile(String accessToken) async {
+    final authorized = transport;
+    if (authorized is! ApiAuthorizedTransport) { throw StateError('Transport does not support authenticated requests'); }
+    final response = await authorized.authorizedGet(baseUri.resolve('/api/v1/me/courier'), accessToken);
+    if (response.statusCode != 200) {
+      ApiProblem? problem;
+      try { problem = ApiProblem.fromJson(jsonDecode(response.body) as Map<String, dynamic>); } catch (_) { /* Non-contract gateway response. */ }
+      throw ApiException(response.statusCode, problem);
+    }
+    return CourierOwnProfile.fromJson(jsonDecode(response.body) as Map<String, dynamic>);
   }
 }

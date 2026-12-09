@@ -40,6 +40,21 @@ public sealed class ProfileApiTests
         public Task<AccountResult> SetStatusAsync(Guid actorId,Guid targetId,string status,string version,string correlationId,CancellationToken ct)
             => Task.FromResult(new AccountResult(version=="v1"?AccountOutcome.LastAdministrator:AccountOutcome.Conflict));
     }
+    private sealed class Preferences : IUserPreferences
+    {
+        public Task<PreferencesResult> GetAsync(SessionPrincipal principal,CancellationToken ct)
+            =>Task.FromResult(new PreferencesResult(ProfileOutcome.Updated,new("ar",true,false,principal.Audience==AuthAudience.Courier?false:null,"initial")));
+        public Task<PreferencesResult> UpdateAsync(SessionPrincipal principal,string language,bool notifications,bool reduceMotion,bool? location,string version,CancellationToken ct)
+            =>Task.FromResult(version!="initial"?new PreferencesResult(ProfileOutcome.Conflict)
+                :!UserPreference.IsValid(principal.Audience,language,location)?new PreferencesResult(ProfileOutcome.Invalid)
+                :new PreferencesResult(ProfileOutcome.Updated,new(language,notifications,reduceMotion,location,"next")));
+    }
+    private sealed class CourierProfileReader : ICourierOwnProfile
+    {
+        public Task<CourierOwnProfile?> GetAsync(SessionPrincipal principal,CancellationToken ct)
+            =>Task.FromResult<CourierOwnProfile?>(principal.UserId==Owner&&principal.Audience==AuthAudience.Courier
+                ?new("motorcycle",[new("identity","****23","Approved")]):null);
+    }
     private sealed class Factory : WebApplicationFactory<Program>
     {
         protected override IHost CreateHost(IHostBuilder builder)
@@ -53,7 +68,7 @@ public sealed class ProfileApiTests
         }
         protected override void ConfigureWebHost(IWebHostBuilder builder)
         {
-            builder.ConfigureServices(s => { s.AddSingleton<ISessionService,Sessions>(); s.AddSingleton<IProfileService,Profiles>(); s.AddSingleton<IAccountAdministration,Accounts>(); });
+            builder.ConfigureServices(s => { s.AddSingleton<ISessionService,Sessions>(); s.AddSingleton<IProfileService,Profiles>(); s.AddSingleton<IUserPreferences,Preferences>(); s.AddSingleton<ICourierOwnProfile,CourierProfileReader>(); s.AddSingleton<IAccountAdministration,Accounts>(); });
         }
     }
 
@@ -111,5 +126,44 @@ public sealed class ProfileApiTests
         client.DefaultRequestHeaders.IfMatch.ParseAdd("\"v1\"");
         Assert.Equal(HttpStatusCode.Conflict,(await client.PatchAsJsonAsync(path,new {status="Blocked"})).StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest,(await client.PatchAsJsonAsync(path,new {status="Blocked",actorId=Guid.NewGuid()})).StatusCode);
+    }
+    [Fact]
+    public async Task PreferencesApiRequiresOwnerAndStrongPrecondition()
+    {
+        await using var factory=new Factory();
+        using var client=factory.CreateClient();
+        const string path="/api/v1/me/preferences";
+        Assert.Equal(HttpStatusCode.Unauthorized,(await client.GetAsync(path)).StatusCode);
+        client.DefaultRequestHeaders.Authorization=new("Bearer","customer-test");
+        using var initial=await client.GetAsync(path);
+        Assert.Equal(HttpStatusCode.OK,initial.StatusCode);
+        Assert.Equal("\"initial\"",initial.Headers.ETag?.Tag);
+        var input=new {language="ar",notificationsEnabled=false,reduceMotion=true};
+        Assert.Equal((HttpStatusCode)428,(await client.PatchAsJsonAsync(path,input)).StatusCode);
+        client.DefaultRequestHeaders.IfMatch.ParseAdd("\"initial\"");
+        Assert.Equal(HttpStatusCode.BadRequest,(await client.PatchAsJsonAsync(path,new {language="ar",notificationsEnabled=false,reduceMotion=true,userId=Guid.NewGuid()})).StatusCode);
+        using var saved=await client.PatchAsJsonAsync(path,input);
+        Assert.Equal(HttpStatusCode.OK,saved.StatusCode);
+        Assert.Equal("\"next\"",saved.Headers.ETag?.Tag);
+        Assert.Equal(HttpStatusCode.BadRequest,(await client.PatchAsJsonAsync(path,new {language="ar",notificationsEnabled=false,reduceMotion=true,locationEnabled=true})).StatusCode);
+        client.DefaultRequestHeaders.IfMatch.Clear();
+        client.DefaultRequestHeaders.IfMatch.ParseAdd("\"stale\"");
+        Assert.Equal(HttpStatusCode.PreconditionFailed,(await client.PatchAsJsonAsync(path,input)).StatusCode);
+    }
+    [Fact]
+    public async Task CourierOwnProfileIsRestrictedAndMasked()
+    {
+        await using var factory=new Factory();
+        using var client=factory.CreateClient();
+        const string path="/api/v1/me/courier";
+        Assert.Equal(HttpStatusCode.Unauthorized,(await client.GetAsync(path)).StatusCode);
+        client.DefaultRequestHeaders.Authorization=new("Bearer","customer-test");
+        Assert.Equal(HttpStatusCode.Forbidden,(await client.GetAsync(path)).StatusCode);
+        client.DefaultRequestHeaders.Authorization=new("Bearer","admin-test");
+        Assert.Equal(HttpStatusCode.Forbidden,(await client.GetAsync(path)).StatusCode);
+        client.DefaultRequestHeaders.Authorization=new("Bearer","courier-test");
+        var profile=Assert.IsType<CourierOwnProfile>(await client.GetFromJsonAsync<CourierOwnProfile>(path));
+        Assert.Equal("motorcycle",profile.VehicleType);
+        Assert.Equal("****23",Assert.Single(profile.Documents).MaskedNumber);
     }
 }

@@ -1044,6 +1044,52 @@ namespace Daqeeqa.Infrastructure.Persistence.Migrations
                     b.ToTable("users", "identity");
                 });
 
+            modelBuilder.Entity("Daqeeqa.Domain.Identity.UserPreference", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Audience")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Language")
+                        .IsRequired()
+                        .HasMaxLength(8)
+                        .HasColumnType("character varying(8)");
+
+                    b.Property<bool?>("LocationEnabled")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("NotificationsEnabled")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("ReduceMotion")
+                        .HasColumnType("boolean");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId", "Audience")
+                        .IsUnique();
+
+                    b.ToTable("user_preferences", "identity", t =>
+                        {
+                            t.HasCheckConstraint("ck_preferences_audience", "\"Audience\" IN (1, 2)");
+
+                            t.HasCheckConstraint("ck_preferences_language", "\"Language\" = 'ar'");
+
+                            t.HasCheckConstraint("ck_preferences_location", "(\"Audience\" = 1 AND \"LocationEnabled\" IS NULL) OR (\"Audience\" = 2 AND \"LocationEnabled\" IS NOT NULL)");
+                        });
+                });
+
             modelBuilder.Entity("Daqeeqa.Domain.Identity.UserRole", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1771,6 +1817,15 @@ namespace Daqeeqa.Infrastructure.Persistence.Migrations
                 });
 
             modelBuilder.Entity("Daqeeqa.Domain.Identity.Session", b =>
+                {
+                    b.HasOne("Daqeeqa.Domain.Identity.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Daqeeqa.Domain.Identity.UserPreference", b =>
                 {
                     b.HasOne("Daqeeqa.Domain.Identity.User", null)
                         .WithMany()

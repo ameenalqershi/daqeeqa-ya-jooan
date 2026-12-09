@@ -29,7 +29,7 @@ bash infra/upgrade-smoke.sh
 "${compose[@]}" exec -T db sh -ec 'createdb -U "$POSTGRES_USER" daqeeqa_restore_probe'
 "${compose[@]}" exec -T db sh -ec 'pg_restore --exit-on-error -U "$POSTGRES_USER" -d daqeeqa_restore_probe' < "$RUNNER_TEMP/daqeeqa.dump"
 "${compose[@]}" exec -T db sh -ec 'psql -At -U "$POSTGRES_USER" -d daqeeqa_restore_probe -c "SELECT id FROM restore_probe"' | grep -Fx 42
-"${compose[@]}" exec -T db sh -ec 'psql -At -U "$POSTGRES_USER" -d daqeeqa_restore_probe -c "SELECT count(*) FROM \"__EFMigrationsHistory\""' | grep -Fx 8
+"${compose[@]}" exec -T db sh -ec 'psql -At -U "$POSTGRES_USER" -d daqeeqa_restore_probe -c "SELECT count(*) FROM \"__EFMigrationsHistory\""' | grep -Fx 9
 "${compose[@]}" stop db
 wait_status health/live 200
 wait_status health/ready 503

@@ -28,7 +28,7 @@ jobs:
           args=(--project src/Daqeeqa.Infrastructure --startup-project src/Daqeeqa.Api --configuration Release --no-build)
           dotnet ef migrations has-pending-model-changes "${args[@]}"
           dotnet ef migrations script 0 FoundationBaseline "${args[@]}" --output "$RUNNER_TEMP/daqeeqa-baseline.sql"
-          dotnet ef migrations script FoundationBaseline CourierEnrollmentPurpose "${args[@]}" --output "$RUNNER_TEMP/daqeeqa-upgrade.sql"
+          dotnet ef migrations script FoundationBaseline UserPreferences "${args[@]}" --output "$RUNNER_TEMP/daqeeqa-upgrade.sql"
       - name: Create disposable development credentials
         run: |
           set -eu

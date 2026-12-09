@@ -983,6 +983,132 @@
           }
         }
       }
+    },
+    "/api/v1/me/preferences": {
+      "get": {
+        "operationId": "getOwnPreferences",
+        "summary": "Read customer or courier preferences; location is a preference, not device permission",
+        "security": [
+          {
+            "BearerAccess": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "headers": {
+              "ETag": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserPreferences"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Problem details",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "operationId": "updateOwnPreferences",
+        "summary": "Replace current preferences with optimistic concurrency",
+        "security": [
+          {
+            "BearerAccess": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "headers": {
+              "ETag": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserPreferences"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Problem details",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IfMatch"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdatePreferencesRequest"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/me/courier": {
+      "get": {
+        "operationId": "getOwnCourierProfile",
+        "summary": "Read own courier vehicle and masked document status",
+        "security": [
+          {
+            "BearerAccess": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CourierOwnProfile"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Problem details",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -1667,6 +1793,103 @@
         "properties": {
           "enrolled": {
             "type": "boolean"
+          }
+        }
+      },
+      "UpdatePreferencesRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "language",
+          "notificationsEnabled",
+          "reduceMotion"
+        ],
+        "properties": {
+          "language": {
+            "type": "string",
+            "enum": [
+              "ar"
+            ]
+          },
+          "notificationsEnabled": {
+            "type": "boolean"
+          },
+          "reduceMotion": {
+            "type": "boolean"
+          },
+          "locationEnabled": {
+            "type": "boolean",
+            "nullable": true
+          }
+        }
+      },
+      "UserPreferences": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "language",
+          "notificationsEnabled",
+          "reduceMotion",
+          "version"
+        ],
+        "properties": {
+          "language": {
+            "type": "string",
+            "enum": [
+              "ar"
+            ]
+          },
+          "notificationsEnabled": {
+            "type": "boolean"
+          },
+          "reduceMotion": {
+            "type": "boolean"
+          },
+          "locationEnabled": {
+            "type": "boolean",
+            "nullable": true
+          },
+          "version": {
+            "type": "string"
+          }
+        }
+      },
+      "CourierDocumentStatus": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "kind",
+          "maskedNumber",
+          "status"
+        ],
+        "properties": {
+          "kind": {
+            "type": "string"
+          },
+          "maskedNumber": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          }
+        }
+      },
+      "CourierOwnProfile": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "vehicleType",
+          "documents"
+        ],
+        "properties": {
+          "vehicleType": {
+            "type": "string"
+          },
+          "documents": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CourierDocumentStatus"
+            }
           }
         }
       }

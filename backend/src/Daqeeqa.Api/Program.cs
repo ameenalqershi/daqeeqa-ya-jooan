@@ -8,7 +8,9 @@ using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.EntityFrameworkCore;
 using System.Diagnostics;
 var migrate = args.Contains("--migrate", StringComparer.Ordinal);
-var builder = WebApplication.CreateBuilder(args.Where(a => a != "--migrate").ToArray());
+var bootstrap = args.Contains("--bootstrap-admin",StringComparer.Ordinal);
+if(bootstrap&&migrate)throw new InvalidOperationException("Use one operational command at a time.");
+var builder = WebApplication.CreateBuilder(args.Where(a => a is not ("--migrate" or "--bootstrap-admin")).ToArray());
 builder.Services.Configure<Microsoft.AspNetCore.Routing.RouteHandlerOptions>(options => options.ThrowOnBadRequest = false);
 builder.Services.AddProblemDetails(options => options.CustomizeProblemDetails = context =>
 {
@@ -44,6 +46,19 @@ if (migrate)
     await app.DisposeAsync();
     return;
 }
+if(bootstrap)
+{
+    await using(var scope=app.Services.CreateAsyncScope())
+    {
+        var services=scope.ServiceProvider;
+        var service=new Daqeeqa.Infrastructure.Identity.InitialAdministratorProvisioner(
+            services.GetRequiredService<DaqeeqaDbContext>(),services.GetRequiredService<Daqeeqa.Application.Time.IClock>(),builder.Configuration);
+        if(!await service.RunAsync(CancellationToken.None))
+            Environment.ExitCode=1;
+    }
+    await app.DisposeAsync();
+    return;
+}
 app.UseExceptionHandler();
 app.UseStatusCodePages();
 app.Use(async (ctx,next) =>
@@ -62,6 +77,7 @@ app.UseAuthentication();
 app.UseAuthorization();
 app.MapAuthentication();
 app.MapProfiles();
+app.MapUserPreferences();
 app.MapAccountAdministration();
 app.MapStaffProvisioning();
 app.MapCourierOnboarding();
