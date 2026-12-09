@@ -56,4 +56,44 @@ public sealed class PostgresProfileTests
             Assert.Equal("Updated",(await db.Set<User>().SingleAsync(u=>u.Id==id)).Name);
         }
     }
+    [Theory]
+    [InlineData("admin")]
+    [InlineData("courier")]
+    public async Task SharedStaffIdentityCannotChangeSignInEmailThroughCustomerProfile(string staffRole)
+    {
+        Guid id;
+        const string original="shared-profile@example.invalid";
+        await using(var db=Db())
+        {
+            await db.Database.MigrateAsync();
+            var user=new User{Phone="+9677"+System.Security.Cryptography.RandomNumberGenerator.GetInt32(100000000).ToString("D8"),
+                Name="Synthetic shared profile",Email=original,Status="Active",CreatedAt=DateTimeOffset.UtcNow};
+            db.Add(user);
+            foreach(var code in new[]{"customer",staffRole})
+            {
+                var role=await db.Set<Role>().SingleOrDefaultAsync(r=>r.Code==code);
+                if(role is null){role=new Role{Code=code,Name=code};db.Add(role);}
+                db.Add(new UserRole{UserId=user.Id,RoleId=role.Id,AssignedAt=DateTimeOffset.UtcNow});
+            }
+            await db.SaveChangesAsync();id=user.Id;
+        }
+        var principal=new SessionPrincipal(id,AuthAudience.Customer);
+        await using(var db=Db())
+        {
+            var service=new PostgresProfileService(db,new Clock());
+            var profile=Assert.IsType<OwnProfile>(await service.GetAsync(principal,default));
+            var forbidden=await service.UpdateAsync(principal,"Changed","different@example.invalid",profile.Version,"shared-email-denied",default);
+            Assert.Equal(ProfileOutcome.Forbidden,forbidden.Outcome);
+            var allowed=await service.UpdateAsync(principal,"Updated synthetic",original,profile.Version,"shared-name-allowed",default);
+            Assert.Equal(ProfileOutcome.Updated,allowed.Outcome);
+        }
+        await using(var db=Db())
+        {
+            var user=await db.Set<User>().SingleAsync(u=>u.Id==id);
+            Assert.Equal(original,user.Email);
+            Assert.Equal("Updated synthetic",user.Name);
+            Assert.False(await db.Set<AuditEntry>().AnyAsync(a=>a.TargetId==id&&a.CorrelationId=="shared-email-denied"));
+            Assert.Equal(1,await db.Set<AuditEntry>().CountAsync(a=>a.TargetId==id&&a.CorrelationId=="shared-name-allowed"));
+        }
+    }
 }
