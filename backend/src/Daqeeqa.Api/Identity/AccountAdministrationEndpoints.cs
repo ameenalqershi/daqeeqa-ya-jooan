@@ -1,0 +1,54 @@
+using System.Security.Claims;
+using System.Text.Json.Serialization;
+using Daqeeqa.Application.Identity;
+
+namespace Daqeeqa.Api.Identity;
+
+[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+public sealed record SetAccountStatusRequest([property:JsonRequired] string Status);
+
+public static class AccountAdministrationEndpoints
+{
+    public static void MapAccountAdministration(this WebApplication app)
+    {
+        var group=app.MapGroup("/api/v1/admin").RequireAuthorization("admin");
+        group.MapGet("/staff",(HttpContext ctx,IAccountAdministration service,CancellationToken ct,int offset=0,int pageSize=50)
+            => List(ctx,service,AccountGroup.Staff,offset,pageSize,ct)).WithName("listStaffAccounts");
+        group.MapGet("/customers",(HttpContext ctx,IAccountAdministration service,CancellationToken ct,int offset=0,int pageSize=50)
+            => List(ctx,service,AccountGroup.Customers,offset,pageSize,ct)).WithName("listCustomerAccounts");
+        group.MapGet("/couriers",(HttpContext ctx,IAccountAdministration service,CancellationToken ct,int offset=0,int pageSize=50)
+            => List(ctx,service,AccountGroup.Couriers,offset,pageSize,ct)).WithName("listCourierAccounts");
+        group.MapPatch("/accounts/{id:guid}/status",async (Guid id,SetAccountStatusRequest input,HttpContext ctx,
+            IAccountAdministration service,CancellationToken ct)=>
+        {
+            if (!Guid.TryParse(ctx.User.FindFirstValue(ClaimTypes.NameIdentifier),out var actor)) return Results.Unauthorized();
+            var header=ctx.Request.Headers.IfMatch;
+            if (header.Count==0) return Results.StatusCode(428);
+            var value=header.ToString();
+            if (header.Count!=1 || value.Length is <3 or >64 || value[0]!='"' || value[^1]!='"' || value[1..^1].Contains('"'))
+                return Results.BadRequest();
+            var result=await service.SetStatusAsync(actor,id,input.Status,value[1..^1],ctx.TraceIdentifier,ct);
+            if(result is {Outcome:AccountOutcome.Success,Account:{ } account})
+            {
+                ctx.Response.Headers.ETag=string.Concat('"',account.Version,'"');
+                return Results.Ok(account);
+            }
+            return result.Outcome switch
+            {
+                AccountOutcome.Invalid=>Results.BadRequest(),
+                AccountOutcome.Forbidden=>Results.StatusCode(403),
+                AccountOutcome.NotFound=>Results.NotFound(),
+                AccountOutcome.Conflict=>Results.StatusCode(412),
+                AccountOutcome.LastAdministrator=>Results.Problem(statusCode:409,extensions:new Dictionary<string,object?>{{"code","last_administrator"}}),
+                _=>Results.StatusCode(500)
+            };
+        }).WithName("setAccountStatus");
+    }
+    private static async Task<IResult> List(HttpContext ctx,IAccountAdministration service,AccountGroup group,int offset,int pageSize,CancellationToken ct)
+    {
+        if (!Guid.TryParse(ctx.User.FindFirstValue(ClaimTypes.NameIdentifier),out var actor)) return Results.Unauthorized();
+        if (offset is <0 or >100000 || pageSize is <1 or >100) return Results.BadRequest();
+        var page=await service.ListAsync(actor,group,offset,pageSize,ct);
+        return page is null?Results.StatusCode(403):Results.Ok(page);
+    }
+}

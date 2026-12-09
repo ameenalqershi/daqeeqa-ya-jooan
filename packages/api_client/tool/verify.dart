@@ -40,6 +40,14 @@ Future<void> main() async {
       await api.updateOwnProfile(const UpdateOwnProfileRequest(name:'Updated'), 'synthetic-access', '"v1"');
       check(transport.version == '"v1"' && transport.body!['name'] == 'Updated' && transport.body!.containsKey('email'));
     }
+    if (consumer == 'admin') {
+      transport.response = const ApiResponse(200, '{"items":[{"id":"synthetic","name":"Synthetic","maskedPhone":"+967*****3456","status":"Active","version":"v1"}],"offset":3,"hasMore":false}');
+      final accounts = await api.listCustomerAccounts('synthetic-access', offset:3, pageSize:2);
+      check(accounts.items.single.maskedPhone == '+967*****3456' && transport.last!.queryParameters['offset'] == '3');
+      transport.response = const ApiResponse(200, '{"id":"synthetic","name":"Synthetic","maskedPhone":"+967*****3456","status":"Blocked","version":"v2"}');
+      final blocked = await api.setAccountStatus(const SetAccountStatusRequest(status:'Blocked'),'synthetic-access','synthetic','"v1"');
+      check(blocked.status == 'Blocked' && transport.last!.path == '/api/v1/admin/accounts/synthetic/status' && transport.version == '"v1"');
+    }
     print('$consumer consumer probe passed');
   }
   check(Money.fromJson({'amountMinor': 9000000000, 'currency':'YER'}).amountMinor == 9000000000);

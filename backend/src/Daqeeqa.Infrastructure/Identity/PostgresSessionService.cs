@@ -36,11 +36,16 @@ public sealed class PostgresSessionService(DaqeeqaDbContext db, IClock clock) : 
 
     public async Task<SessionTokens?> IssueForVerifiedUserAsync(Guid userId, AuthAudience audience, CancellationToken ct)
     {
+        // Join an enclosing verified-login transaction, otherwise own a transaction.
+        await using var transaction = db.Database.CurrentTransaction is null
+            ? await db.Database.BeginTransactionAsync(System.Data.IsolationLevel.ReadCommitted,ct) : null;
+        await IdentityWriteLocks.User(db,userId,ct);
         if (!await IsEligible(userId, audience, ct)) return null;
         var now = CanonicalNow();
         var created = Create(userId, audience, Guid.NewGuid(), now, now.Add(Session.RefreshLifetime));
         db.Set<Session>().Add(created.Row);
         await db.SaveChangesAsync(ct);
+        if (transaction is not null) await transaction.CommitAsync(ct);
         return created.Tokens;
     }
 
@@ -51,6 +56,7 @@ public sealed class PostgresSessionService(DaqeeqaDbContext db, IClock clock) : 
         await using var transaction = await db.Database.BeginTransactionAsync(System.Data.IsolationLevel.ReadCommitted, ct);
         var row = await db.Set<Session>().SingleOrDefaultAsync(s => s.TokenHash == digest && s.Audience == audience, ct);
         if (row?.FamilyId is not { } family) return null;
+        await IdentityWriteLocks.User(db,row.UserId,ct);
         await LockFamily(family, ct);
         await db.Entry(row).ReloadAsync(ct);
         var now = CanonicalNow();

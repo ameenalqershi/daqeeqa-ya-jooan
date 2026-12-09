@@ -107,20 +107,32 @@ final class DaqeeqaApiClient {
   const DaqeeqaApiClient(this.baseUri, this.transport);`);
 for (const [path,methods] of Object.entries(spec.paths)) for(const [method,op] of Object.entries(methods)) {
   const secured = op.security?.some(s => Object.hasOwn(s,'BearerAccess')) ?? false;
-  const ifMatch = op.parameters?.length === 1 && op.parameters[0].$ref === '#/components/parameters/IfMatch';
-  if (path.includes('{') || (method === 'get' && op.requestBody) ||
-      (op.parameters?.length && !ifMatch) ||
-      !(secured ? (method === 'get' && !ifMatch || method === 'patch' && ifMatch) : ['get','post'].includes(method)))
+  const parameters=op.parameters ?? [];
+  const ifMatch=parameters.some(p=>p.$ref==='#/components/parameters/IfMatch');
+  const pathParams=parameters.filter(p=>p.in==='path');
+  const queryParams=parameters.filter(p=>p.in==='query');
+  const known=pathParams.length+queryParams.length+(ifMatch?1:0);
+  if (known!==parameters.length || pathParams.some(p=>p.schema?.type!=='string'||!p.required||!path.includes('{'+p.name+'}'))
+      || queryParams.some(p=>p.schema?.type!=='integer'||p.required||!Number.isInteger(p.schema.default))
+      || (path.match(/\{/g)?.length??0)!==pathParams.length
+      || (method==='get'&&op.requestBody)
+      || !(secured?(method==='get'&&!ifMatch||method==='patch'&&ifMatch):['get','post'].includes(method)))
     throw Error('Unsupported operation '+path);
   const model=type(op.responses['200'].content['application/json'].schema);
-  const body=op.requestBody ? type(op.requestBody.content['application/json'].schema) : null;
-  const params=[...(body?[body+' input']:[]),...(secured?['String accessToken']:[]),...(ifMatch?['String ifMatch']:[])];
+  const body=op.requestBody?type(op.requestBody.content['application/json'].schema):null;
+  const params=[...(body?[body+' input']:[]),...(secured?['String accessToken']:[]),...pathParams.map(p=>'String '+p.name),...(ifMatch?['String ifMatch']:[])];
+  const optional=queryParams.length?'{'+queryParams.map(p=>'int '+p.name+' = '+p.schema.default).join(', ')+'}':null;
+  if(optional)params.push(optional);
+  let resolved=path;
+  for(const p of pathParams) resolved=resolved.replace('{'+p.name+'}', '${Uri.encodeComponent('+p.name+')}');
+  let uri="baseUri.resolve('"+resolved+"')";
+  if(queryParams.length)uri+=".replace(queryParameters: {"+queryParams.map(p=>"'"+p.name+"': "+p.name+".toString()").join(', ')+"})";
   out.push(`  Future<${model}> ${op.operationId}(${params.join(', ')}) async {`);
   if (secured) {
     out.push('    final authorized = transport;',
       "    if (authorized is! ApiAuthorizedTransport) { throw StateError('Transport does not support authenticated requests'); }");
-    if (method === 'patch') out.push(`    final response = await authorized.authorizedPatch(baseUri.resolve('${path}'), accessToken, ifMatch, input.toJson());`);
-    else out.push(`    final response = await authorized.authorizedGet(baseUri.resolve('${path}'), accessToken);`);
+    if (method === 'patch') out.push(`    final response = await authorized.authorizedPatch(${uri}, accessToken, ifMatch, input.toJson());`);
+    else out.push(`    final response = await authorized.authorizedGet(${uri}, accessToken);`);
   } else if (body) out.push(
     '    final postTransport = transport;',
     "    if (postTransport is! ApiPostTransport) { throw StateError('Transport does not support POST'); }",

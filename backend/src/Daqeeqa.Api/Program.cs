@@ -48,7 +48,7 @@ app.UseExceptionHandler();
 app.UseStatusCodePages();
 app.Use(async (ctx,next) =>
 {
-    if (ctx.Request.Path.StartsWithSegments("/api/v1/auth") || ctx.Request.Path.StartsWithSegments("/api/v1/me"))
+    if (ctx.Request.Path.StartsWithSegments("/api/v1/auth") || ctx.Request.Path.StartsWithSegments("/api/v1/me") || ctx.Request.Path.StartsWithSegments("/api/v1/admin"))
     {
         ctx.Response.Headers.CacheControl = "no-store";
         ctx.Response.Headers.Pragma = "no-cache";
@@ -62,6 +62,7 @@ app.UseAuthentication();
 app.UseAuthorization();
 app.MapAuthentication();
 app.MapProfiles();
+app.MapAccountAdministration();
 app.MapHealthChecks("/health/live", new HealthCheckOptions { Predicate = _ => false });
 app.MapHealthChecks("/health/ready", new HealthCheckOptions { Predicate = registration => registration.Tags.Contains("ready") });
 app.MapGet("/api/v1/system/info", () => new SystemInfo("daqeeqa", "v1")).WithName("getSystemInfo");

@@ -18,6 +18,7 @@ public sealed class ProfileApiTests
         public Task<SessionPrincipal?> AuthenticateAsync(string accessToken,AuthAudience audience,CancellationToken ct)
             => Task.FromResult<SessionPrincipal?>(accessToken == "customer-test" && audience == AuthAudience.Customer
                 || accessToken == "courier-test" && audience == AuthAudience.Courier
+                || accessToken == "admin-test" && audience == AuthAudience.Admin
                 ? new(Owner,audience) : null);
         public Task<SessionTokens?> IssueForVerifiedUserAsync(Guid userId,AuthAudience audience,CancellationToken ct) => throw new NotSupportedException();
         public Task<SessionTokens?> RefreshAsync(string refreshToken,AuthAudience audience,CancellationToken ct) => throw new NotSupportedException();
@@ -32,6 +33,13 @@ public sealed class ProfileApiTests
             => Task.FromResult(version != "v1" ? new ProfileUpdateResult(ProfileOutcome.Conflict)
                 : new ProfileUpdateResult(ProfileOutcome.Updated,new(principal.UserId,name!,"+967777123456",email,"customer","v2")));
     }
+    private sealed class Accounts : IAccountAdministration
+    {
+        public Task<AccountPage?> ListAsync(Guid actorId,AccountGroup group,int offset,int pageSize,CancellationToken ct)
+            => Task.FromResult<AccountPage?>(group==AccountGroup.Staff?null:new([new(Owner,"Synthetic","+967*****3456","Active","v1")],offset,false));
+        public Task<AccountResult> SetStatusAsync(Guid actorId,Guid targetId,string status,string version,string correlationId,CancellationToken ct)
+            => Task.FromResult(new AccountResult(version=="v1"?AccountOutcome.LastAdministrator:AccountOutcome.Conflict));
+    }
     private sealed class Factory : WebApplicationFactory<Program>
     {
         protected override IHost CreateHost(IHostBuilder builder)
@@ -45,7 +53,7 @@ public sealed class ProfileApiTests
         }
         protected override void ConfigureWebHost(IWebHostBuilder builder)
         {
-            builder.ConfigureServices(s => { s.AddSingleton<ISessionService,Sessions>(); s.AddSingleton<IProfileService,Profiles>(); });
+            builder.ConfigureServices(s => { s.AddSingleton<ISessionService,Sessions>(); s.AddSingleton<IProfileService,Profiles>(); s.AddSingleton<IAccountAdministration,Accounts>(); });
         }
     }
 
@@ -81,5 +89,27 @@ public sealed class ProfileApiTests
         Assert.Equal(HttpStatusCode.PreconditionFailed,(await client.PatchAsJsonAsync("/api/v1/me",new {name="Synthetic",email=(string?)null})).StatusCode);
         client.DefaultRequestHeaders.Authorization = new("Bearer","courier-test");
         Assert.Equal(HttpStatusCode.Forbidden,(await client.PatchAsJsonAsync("/api/v1/me",new {name="Synthetic",email=(string?)null})).StatusCode);
+    }
+    [Fact]
+    public async Task AdminDirectoryAndStatusRequireCorrectAudienceAndPermission()
+    {
+        await using var factory=new Factory();
+        using var client=factory.CreateClient();
+        Assert.Equal(HttpStatusCode.Unauthorized,(await client.GetAsync("/api/v1/admin/customers")).StatusCode);
+        client.DefaultRequestHeaders.Authorization=new("Bearer","customer-test");
+        Assert.Equal(HttpStatusCode.Unauthorized,(await client.GetAsync("/api/v1/admin/customers")).StatusCode);
+        client.DefaultRequestHeaders.Authorization=new("Bearer","admin-test");
+        Assert.Equal(HttpStatusCode.Forbidden,(await client.GetAsync("/api/v1/admin/staff")).StatusCode);
+        using var list=await client.GetAsync("/api/v1/admin/customers?offset=3&pageSize=2");
+        Assert.Equal(HttpStatusCode.OK,list.StatusCode);
+        var page=Assert.IsType<AccountPage>(await list.Content.ReadFromJsonAsync<AccountPage>());
+        Assert.Equal(3,page.Offset);
+        Assert.Equal("+967*****3456",Assert.Single(page.Items).MaskedPhone);
+        Assert.Equal(HttpStatusCode.BadRequest,(await client.GetAsync("/api/v1/admin/couriers?pageSize=101")).StatusCode);
+        var path="/api/v1/admin/accounts/"+Owner.ToString("D")+"/status";
+        Assert.Equal((HttpStatusCode)428,(await client.PatchAsJsonAsync(path,new {status="Blocked"})).StatusCode);
+        client.DefaultRequestHeaders.IfMatch.ParseAdd("\"v1\"");
+        Assert.Equal(HttpStatusCode.Conflict,(await client.PatchAsJsonAsync(path,new {status="Blocked"})).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest,(await client.PatchAsJsonAsync(path,new {status="Blocked",actorId=Guid.NewGuid()})).StatusCode);
     }
 }

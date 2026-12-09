@@ -342,6 +342,67 @@ final class UpdateOwnProfileRequest {
 }
 
 
+final class AccountSummary {
+  final String id;
+  final String name;
+  final String maskedPhone;
+  final String status;
+  final String version;
+  const AccountSummary({required this.id, required this.name, required this.maskedPhone, required this.status, required this.version});
+  factory AccountSummary.fromJson(Map<String, dynamic> json) {
+    return AccountSummary(
+      id: json['id'] as String,
+      name: json['name'] as String,
+      maskedPhone: json['maskedPhone'] as String,
+      status: json['status'] as String,
+      version: json['version'] as String,
+    );
+  }
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'name': name,
+    'maskedPhone': maskedPhone,
+    'status': status,
+    'version': version,
+  };
+}
+
+
+final class AccountPage {
+  final List<AccountSummary> items;
+  final int offset;
+  final bool hasMore;
+  const AccountPage({required this.items, required this.offset, required this.hasMore});
+  factory AccountPage.fromJson(Map<String, dynamic> json) {
+    return AccountPage(
+      items: (json['items'] as List<dynamic>).map((item) => AccountSummary.fromJson(item as Map<String, dynamic>)).toList(),
+      offset: json['offset'] as int,
+      hasMore: json['hasMore'] as bool,
+    );
+  }
+  Map<String, dynamic> toJson() => {
+    'items': items.map((item) => item.toJson()).toList(),
+    'offset': offset,
+    'hasMore': hasMore,
+  };
+}
+
+
+final class SetAccountStatusRequest {
+  final String status;
+  const SetAccountStatusRequest({required this.status});
+  factory SetAccountStatusRequest.fromJson(Map<String, dynamic> json) {
+    if (!["Active","Blocked"].contains(json['status'])) { throw FormatException('Invalid status'); }
+    return SetAccountStatusRequest(
+      status: json['status'] as String,
+    );
+  }
+  Map<String, dynamic> toJson() => {
+    'status': status,
+  };
+}
+
+
 final class ApiResponse {
   final int statusCode;
   final String body;
@@ -514,5 +575,49 @@ final class DaqeeqaApiClient {
       throw ApiException(response.statusCode, problem);
     }
     return OwnProfile.fromJson(jsonDecode(response.body) as Map<String, dynamic>);
+  }
+  Future<AccountPage> listStaffAccounts(String accessToken, {int offset = 0, int pageSize = 50}) async {
+    final authorized = transport;
+    if (authorized is! ApiAuthorizedTransport) { throw StateError('Transport does not support authenticated requests'); }
+    final response = await authorized.authorizedGet(baseUri.resolve('/api/v1/admin/staff').replace(queryParameters: {'offset': offset.toString(), 'pageSize': pageSize.toString()}), accessToken);
+    if (response.statusCode != 200) {
+      ApiProblem? problem;
+      try { problem = ApiProblem.fromJson(jsonDecode(response.body) as Map<String, dynamic>); } catch (_) { /* Non-contract gateway response. */ }
+      throw ApiException(response.statusCode, problem);
+    }
+    return AccountPage.fromJson(jsonDecode(response.body) as Map<String, dynamic>);
+  }
+  Future<AccountPage> listCustomerAccounts(String accessToken, {int offset = 0, int pageSize = 50}) async {
+    final authorized = transport;
+    if (authorized is! ApiAuthorizedTransport) { throw StateError('Transport does not support authenticated requests'); }
+    final response = await authorized.authorizedGet(baseUri.resolve('/api/v1/admin/customers').replace(queryParameters: {'offset': offset.toString(), 'pageSize': pageSize.toString()}), accessToken);
+    if (response.statusCode != 200) {
+      ApiProblem? problem;
+      try { problem = ApiProblem.fromJson(jsonDecode(response.body) as Map<String, dynamic>); } catch (_) { /* Non-contract gateway response. */ }
+      throw ApiException(response.statusCode, problem);
+    }
+    return AccountPage.fromJson(jsonDecode(response.body) as Map<String, dynamic>);
+  }
+  Future<AccountPage> listCourierAccounts(String accessToken, {int offset = 0, int pageSize = 50}) async {
+    final authorized = transport;
+    if (authorized is! ApiAuthorizedTransport) { throw StateError('Transport does not support authenticated requests'); }
+    final response = await authorized.authorizedGet(baseUri.resolve('/api/v1/admin/couriers').replace(queryParameters: {'offset': offset.toString(), 'pageSize': pageSize.toString()}), accessToken);
+    if (response.statusCode != 200) {
+      ApiProblem? problem;
+      try { problem = ApiProblem.fromJson(jsonDecode(response.body) as Map<String, dynamic>); } catch (_) { /* Non-contract gateway response. */ }
+      throw ApiException(response.statusCode, problem);
+    }
+    return AccountPage.fromJson(jsonDecode(response.body) as Map<String, dynamic>);
+  }
+  Future<AccountSummary> setAccountStatus(SetAccountStatusRequest input, String accessToken, String id, String ifMatch) async {
+    final authorized = transport;
+    if (authorized is! ApiAuthorizedTransport) { throw StateError('Transport does not support authenticated requests'); }
+    final response = await authorized.authorizedPatch(baseUri.resolve('/api/v1/admin/accounts/${Uri.encodeComponent(id)}/status'), accessToken, ifMatch, input.toJson());
+    if (response.statusCode != 200) {
+      ApiProblem? problem;
+      try { problem = ApiProblem.fromJson(jsonDecode(response.body) as Map<String, dynamic>); } catch (_) { /* Non-contract gateway response. */ }
+      throw ApiException(response.statusCode, problem);
+    }
+    return AccountSummary.fromJson(jsonDecode(response.body) as Map<String, dynamic>);
   }
 }
