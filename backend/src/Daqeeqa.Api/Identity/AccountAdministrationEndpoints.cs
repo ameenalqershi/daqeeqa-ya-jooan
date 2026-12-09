@@ -18,6 +18,10 @@ public static class AccountAdministrationEndpoints
             => List(ctx,service,AccountGroup.Customers,offset,pageSize,ct)).WithName("listCustomerAccounts");
         group.MapGet("/couriers",(HttpContext ctx,IAccountAdministration service,CancellationToken ct,int offset=0,int pageSize=50)
             => List(ctx,service,AccountGroup.Couriers,offset,pageSize,ct)).WithName("listCourierAccounts");
+        group.MapGet("/staff/{id:guid}",(Guid id,HttpContext ctx,IAccountDirectoryDetails service,CancellationToken ct)
+            => Detail(id,ctx,service,AccountGroup.Staff,ct)).WithName("getStaffAccount");
+        group.MapGet("/customers/{id:guid}",(Guid id,HttpContext ctx,IAccountDirectoryDetails service,CancellationToken ct)
+            => Detail(id,ctx,service,AccountGroup.Customers,ct)).WithName("getCustomerAccount");
         group.MapPatch("/accounts/{id:guid}/status",async (Guid id,SetAccountStatusRequest input,HttpContext ctx,
             IAccountAdministration service,CancellationToken ct)=>
         {
@@ -43,6 +47,21 @@ public static class AccountAdministrationEndpoints
                 _=>Results.StatusCode(500)
             };
         }).WithName("setAccountStatus");
+    }
+    private static async Task<IResult> Detail(Guid id,HttpContext ctx,IAccountDirectoryDetails service,AccountGroup group,CancellationToken ct)
+    {
+        if(!Guid.TryParse(ctx.User.FindFirstValue(ClaimTypes.NameIdentifier),out var actor))return Results.Unauthorized();
+        var result=await service.GetAsync(actor,id,group,ct);
+        if(result is {Outcome:AccountOutcome.Success,Detail:{ } detail})
+        {
+            ctx.Response.Headers.ETag=string.Concat('"',detail.Version,'"');
+            return Results.Ok(detail);
+        }
+        return result.Outcome switch
+        {
+            AccountOutcome.Invalid=>Results.BadRequest(),AccountOutcome.Forbidden=>Results.StatusCode(403),
+            AccountOutcome.NotFound=>Results.NotFound(),_=>Results.StatusCode(500)
+        };
     }
     private static async Task<IResult> List(HttpContext ctx,IAccountAdministration service,AccountGroup group,int offset,int pageSize,CancellationToken ct)
     {

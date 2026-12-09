@@ -60,6 +60,15 @@ public sealed class PostgresAccountAdministrationTests
             Assert.NotEqual(phone,c.MaskedPhone);
             version=c.Version;
             Assert.Equal(AccountOutcome.Forbidden,(await service.SetStatusAsync(supervisor,customer,"Blocked",version,"denied",default)).Outcome);
+            var details=new PostgresAccountDirectoryDetails(db,new PostgresStaffPermissionService(db));
+            Assert.Equal(AccountOutcome.Forbidden,(await details.GetAsync(accountant,customer,AccountGroup.Customers,default)).Outcome);
+            Assert.Equal(AccountOutcome.Forbidden,(await details.GetAsync(supervisor,adminA,AccountGroup.Staff,default)).Outcome);
+            var customerDetails=Assert.IsType<AccountDirectoryDetail>((await details.GetAsync(supervisor,customer,AccountGroup.Customers,default)).Detail);
+            Assert.Equal(ProfileRules.MaskPhone(phone),customerDetails.MaskedPhone);
+            Assert.Equal("customer",Assert.Single(customerDetails.Roles));
+            var staffDetails=Assert.IsType<AccountDirectoryDetail>((await details.GetAsync(adminA,supervisor,AccountGroup.Staff,default)).Detail);
+            Assert.Equal("supervisor",Assert.Single(staffDetails.Roles));
+            Assert.Equal(AccountOutcome.NotFound,(await details.GetAsync(adminA,customer,AccountGroup.Staff,default)).Outcome);
         }
         var correlation=Guid.NewGuid().ToString();
         AccountSummary blocked;
