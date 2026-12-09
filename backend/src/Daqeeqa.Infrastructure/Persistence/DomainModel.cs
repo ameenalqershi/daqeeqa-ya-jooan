@@ -199,11 +199,26 @@ internal static class DomainModel
             e.Property(x => x.Version).IsRowVersion();
             e.Property(x => x.Name).HasMaxLength(160).IsRequired();
             e.Property(x => x.Phone).HasMaxLength(32);
+            e.Property(x => x.Address).HasMaxLength(300);
             e.Property(x => x.Status).HasMaxLength(32).IsRequired();
             e.Property(x => x.Latitude).HasPrecision(10, 7);
             e.Property(x => x.Longitude).HasPrecision(10, 7);
 
             e.HasIndex(x => new { x.Status, x.Name });
+        });
+
+        model.Entity<RestaurantOpeningInterval>(e =>
+        {
+            e.ToTable("restaurant_opening_intervals","catalog", t =>
+            {
+                t.HasCheckConstraint("ck_restaurant_hours_day", "\"Day\" BETWEEN 0 AND 6");
+                t.HasCheckConstraint("ck_restaurant_hours_range", "\"StartMinute\" BETWEEN 0 AND 1439 AND \"EndMinute\" BETWEEN 0 AND 1440 AND \"StartMinute\" <> \"EndMinute\"");
+            });
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).ValueGeneratedNever();
+            e.Property(x => x.Version).IsRowVersion();
+            e.HasOne<Restaurant>().WithMany().HasForeignKey(x => x.RestaurantId).OnDelete(DeleteBehavior.Restrict);
+            e.HasIndex(x => new {x.RestaurantId,x.Day,x.StartMinute}).IsUnique();
         });
 
         model.Entity<Menu>(e =>

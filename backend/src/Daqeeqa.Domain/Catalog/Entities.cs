@@ -7,6 +7,7 @@ public sealed class Restaurant
     public uint Version { get; private set; }
     public required string Name { get; init; }
     public string? Phone { get; init; }
+    public string? Address { get; init; }
     public required string Status { get; set; }
     public decimal Latitude { get; init; }
     public decimal Longitude { get; init; }
@@ -94,4 +95,14 @@ public sealed class Favorite
     public Guid UserId { get; init; }
     public Guid MealId { get; init; }
     public DateTimeOffset CreatedAt { get; init; }
+}
+
+public sealed class RestaurantOpeningInterval
+{
+    public Guid Id { get; init; } = Guid.NewGuid();
+    public uint Version { get; private set; }
+    public Guid RestaurantId { get; init; }
+    public DayOfWeek Day { get; init; }
+    public int StartMinute { get; init; }
+    public int EndMinute { get; init; }
 }
