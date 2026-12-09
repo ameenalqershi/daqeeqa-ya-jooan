@@ -1,3 +1,8 @@
+using System.Net;
+using System.Net.Http.Json;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.Extensions.Hosting;
+using Npgsql;
 using Daqeeqa.Application.Catalog;
 using Daqeeqa.Domain.Catalog;
 using Daqeeqa.Infrastructure.Catalog;
@@ -20,6 +25,22 @@ public sealed class PostgresAccountAdministrationTests
     private static DaqeeqaDbContext Db() => new(new DbContextOptionsBuilder<DaqeeqaDbContext>()
         .UseNpgsql(Environment.GetEnvironmentVariable("DAQEEQA_OTP_TEST_DB") ?? throw new InvalidOperationException("Disposable database required.")).Options);
     private static PostgresAccountAdministration Service(DaqeeqaDbContext db) => new(db,new Clock(),new PostgresStaffPermissionService(db));
+    private sealed class CatalogHttpFactory:WebApplicationFactory<Program>
+    {
+        protected override IHost CreateHost(IHostBuilder builder)
+        {
+            var connection=new NpgsqlConnectionStringBuilder(Environment.GetEnvironmentVariable("DAQEEQA_OTP_TEST_DB")
+                ??throw new InvalidOperationException("Disposable database required."));
+            builder.UseEnvironment("Development");
+            builder.ConfigureHostConfiguration(config=>config.AddInMemoryCollection(new Dictionary<string,string?>
+            {
+                ["Database:Host"]=connection.Host,["Database:Port"]=connection.Port.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                ["Database:Name"]=connection.Database,["Database:User"]=connection.Username,["Database:Password"]=connection.Password
+            }));
+            return base.CreateHost(builder);
+        }
+    }
+
     private static async Task<User> AddUser(DaqeeqaDbContext db,params string[] codes)
     {
         var phone="+9677"+System.Security.Cryptography.RandomNumberGenerator.GetInt32(100000000).ToString("D8",System.Globalization.CultureInfo.InvariantCulture);
@@ -100,6 +121,52 @@ public sealed class PostgresAccountAdministrationTests
             Assert.Equal(meal.Id,Assert.Single(exact.Items).Id);
             Assert.Equal(CatalogWriteOutcome.NotFound,(await directory.MenusAsync(adminA,Guid.NewGuid(),null,0,10,default)).Outcome);
             Assert.Equal(CatalogWriteOutcome.Invalid,(await directory.RestaurantsAsync(adminA,null,0,101,default)).Outcome);
+            // Exercise the actual HTTP pipeline on the same disposable database and synthetic roles.
+            var sessions=new PostgresSessionService(db,new Clock());
+            var adminSession=Assert.IsType<SessionTokens>(await sessions.IssueForVerifiedUserAsync(adminA,AuthAudience.Admin,default));
+            var supervisorSession=Assert.IsType<SessionTokens>(await sessions.IssueForVerifiedUserAsync(supervisor,AuthAudience.Admin,default));
+            var accountantSession=Assert.IsType<SessionTokens>(await sessions.IssueForVerifiedUserAsync(accountant,AuthAudience.Admin,default));
+            await using(var factory=new CatalogHttpFactory())
+            using(var http=factory.CreateClient())
+            {
+                const string root="/api/v1/admin";
+                string[] paths=["/restaurants","/categories","/restaurants/"+restaurant.Id+"/menus","/meals",
+                    "/restaurants/"+restaurant.Id,"/categories/"+category.Id,"/menus/"+menu.Id,"/meals/"+meal.Id];
+                foreach(var path in paths)Assert.Equal(HttpStatusCode.Unauthorized,(await http.GetAsync(root+path)).StatusCode);
+                http.DefaultRequestHeaders.Authorization=new("Bearer",tokens.AccessToken);
+                foreach(var path in paths)Assert.Equal(HttpStatusCode.Unauthorized,(await http.GetAsync(root+path)).StatusCode);
+                foreach(var deniedToken in new[]{supervisorSession.AccessToken,accountantSession.AccessToken})
+                {
+                    http.DefaultRequestHeaders.Authorization=new("Bearer",deniedToken);
+                    foreach(var path in paths)Assert.Equal(HttpStatusCode.Forbidden,(await http.GetAsync(root+path)).StatusCode);
+                }
+                http.DefaultRequestHeaders.Authorization=new("Bearer",adminSession.AccessToken);
+                var r=Assert.IsType<CatalogPage<RestaurantDirectoryItem>>(await http.GetFromJsonAsync<CatalogPage<RestaurantDirectoryItem>>(root+"/restaurants?q="+Uri.EscapeDataString(prefix)));
+                Assert.Equal(restaurant.Id,Assert.Single(r.Items).Id);
+                var cpage=Assert.IsType<CatalogPage<CategoryAdminView>>(await http.GetFromJsonAsync<CatalogPage<CategoryAdminView>>(root+"/categories?q="+Uri.EscapeDataString(prefix)));
+                Assert.Equal(category.Id,Assert.Single(cpage.Items).Id);
+                var mpage=Assert.IsType<CatalogPage<MenuAdminView>>(await http.GetFromJsonAsync<CatalogPage<MenuAdminView>>(root+"/restaurants/"+restaurant.Id+"/menus"));
+                Assert.Equal(menu.Id,Assert.Single(mpage.Items).Id);
+                var mealPage=Assert.IsType<CatalogPage<MealDirectoryItem>>(await http.GetFromJsonAsync<CatalogPage<MealDirectoryItem>>(root+"/meals?restaurantId="+restaurant.Id+"&categoryId="+category.Id+"&q="+Uri.EscapeDataString(prefix+" A%_")));
+                Assert.Equal(meal.Id,Assert.Single(mealPage.Items).Id);
+                foreach(var path in paths.Skip(4))
+                {
+                    using var response=await http.GetAsync(root+path);
+                    Assert.Equal(HttpStatusCode.OK,response.StatusCode);
+                    Assert.True(response.Headers.CacheControl?.NoStore);
+                    Assert.NotNull(response.Headers.ETag);
+                }
+                using var detailResponse=await http.GetAsync(root+"/meals/"+meal.Id);
+                var mealDetail=Assert.IsType<MealAdminView>(await detailResponse.Content.ReadFromJsonAsync<MealAdminView>());
+                Assert.Equal(meal.Id,mealDetail.Id);
+                Assert.Equal(string.Concat('"',mealDetail.Version,'"'),detailResponse.Headers.ETag?.Tag);
+                Assert.False(mealDetail.IsAvailable);
+                Assert.Equal(HttpStatusCode.NotFound,(await http.GetAsync(root+"/meals/"+Guid.NewGuid())).StatusCode);
+                Assert.Equal(HttpStatusCode.BadRequest,(await http.GetAsync(root+"/meals?pageSize=101")).StatusCode);
+                http.DefaultRequestHeaders.Authorization=new("Bearer",tokens.AccessToken);
+                Assert.Equal(HttpStatusCode.NotFound,(await http.GetAsync("/api/v1/restaurants/"+restaurant.Id)).StatusCode);
+                Assert.Equal(HttpStatusCode.NotFound,(await http.GetAsync("/api/v1/meals/"+meal.Id)).StatusCode);
+            }
             foreach(var denied in new[]{supervisor,accountant,customer,Guid.NewGuid()})
             {
                 Assert.Equal(CatalogWriteOutcome.Forbidden,(await directory.RestaurantsAsync(denied,null,0,10,default)).Outcome);

@@ -921,6 +921,295 @@ final class MealCatalogPage {
 }
 
 
+final class AdminOpeningInterval {
+  final int day;
+  final int startMinute;
+  final int endMinute;
+  const AdminOpeningInterval({required this.day, required this.startMinute, required this.endMinute});
+  factory AdminOpeningInterval.fromJson(Map<String, dynamic> json) {
+    return AdminOpeningInterval(
+      day: json['day'] as int,
+      startMinute: json['startMinute'] as int,
+      endMinute: json['endMinute'] as int,
+    );
+  }
+  Map<String, dynamic> toJson() => {
+    'day': day,
+    'startMinute': startMinute,
+    'endMinute': endMinute,
+  };
+}
+
+
+final class AdminRestaurantDirectoryItem {
+  final String id;
+  final String name;
+  final String? address;
+  final String status;
+  final String version;
+  const AdminRestaurantDirectoryItem({required this.id, required this.name, this.address, required this.status, required this.version});
+  factory AdminRestaurantDirectoryItem.fromJson(Map<String, dynamic> json) {
+    return AdminRestaurantDirectoryItem(
+      id: json['id'] as String,
+      name: json['name'] as String,
+      address: json['address'] == null ? null : json['address'] as String,
+      status: json['status'] as String,
+      version: json['version'] as String,
+    );
+  }
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'name': name,
+    'address': address == null ? null : address!,
+    'status': status,
+    'version': version,
+  };
+}
+
+
+final class AdminRestaurantDetail {
+  final String id;
+  final String name;
+  final String? phone;
+  final String? address;
+  final String status;
+  final String version;
+  final List<AdminOpeningInterval> hours;
+  const AdminRestaurantDetail({required this.id, required this.name, this.phone, this.address, required this.status, required this.version, required this.hours});
+  factory AdminRestaurantDetail.fromJson(Map<String, dynamic> json) {
+    return AdminRestaurantDetail(
+      id: json['id'] as String,
+      name: json['name'] as String,
+      phone: json['phone'] == null ? null : json['phone'] as String,
+      address: json['address'] == null ? null : json['address'] as String,
+      status: json['status'] as String,
+      version: json['version'] as String,
+      hours: (json['hours'] as List<dynamic>).map((item) => AdminOpeningInterval.fromJson(item as Map<String, dynamic>)).toList(),
+    );
+  }
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'name': name,
+    'phone': phone == null ? null : phone!,
+    'address': address == null ? null : address!,
+    'status': status,
+    'version': version,
+    'hours': hours.map((item) => item.toJson()).toList(),
+  };
+}
+
+
+final class AdminCategory {
+  final String id;
+  final String name;
+  final int sortOrder;
+  final bool isActive;
+  final String version;
+  const AdminCategory({required this.id, required this.name, required this.sortOrder, required this.isActive, required this.version});
+  factory AdminCategory.fromJson(Map<String, dynamic> json) {
+    return AdminCategory(
+      id: json['id'] as String,
+      name: json['name'] as String,
+      sortOrder: json['sortOrder'] as int,
+      isActive: json['isActive'] as bool,
+      version: json['version'] as String,
+    );
+  }
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'name': name,
+    'sortOrder': sortOrder,
+    'isActive': isActive,
+    'version': version,
+  };
+}
+
+
+final class AdminMenu {
+  final String id;
+  final String restaurantId;
+  final String name;
+  final bool isActive;
+  final String version;
+  const AdminMenu({required this.id, required this.restaurantId, required this.name, required this.isActive, required this.version});
+  factory AdminMenu.fromJson(Map<String, dynamic> json) {
+    return AdminMenu(
+      id: json['id'] as String,
+      restaurantId: json['restaurantId'] as String,
+      name: json['name'] as String,
+      isActive: json['isActive'] as bool,
+      version: json['version'] as String,
+    );
+  }
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'restaurantId': restaurantId,
+    'name': name,
+    'isActive': isActive,
+    'version': version,
+  };
+}
+
+
+final class AdminMealDirectoryItem {
+  final String id;
+  final String restaurantId;
+  final String menuId;
+  final String categoryId;
+  final String name;
+  final int amountMinor;
+  final String currency;
+  final bool isAvailable;
+  final String version;
+  const AdminMealDirectoryItem({required this.id, required this.restaurantId, required this.menuId, required this.categoryId, required this.name, required this.amountMinor, required this.currency, required this.isAvailable, required this.version});
+  factory AdminMealDirectoryItem.fromJson(Map<String, dynamic> json) {
+    return AdminMealDirectoryItem(
+      id: json['id'] as String,
+      restaurantId: json['restaurantId'] as String,
+      menuId: json['menuId'] as String,
+      categoryId: json['categoryId'] as String,
+      name: json['name'] as String,
+      amountMinor: json['amountMinor'] as int,
+      currency: json['currency'] as String,
+      isAvailable: json['isAvailable'] as bool,
+      version: json['version'] as String,
+    );
+  }
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'restaurantId': restaurantId,
+    'menuId': menuId,
+    'categoryId': categoryId,
+    'name': name,
+    'amountMinor': amountMinor,
+    'currency': currency,
+    'isAvailable': isAvailable,
+    'version': version,
+  };
+}
+
+
+final class AdminMealDetail {
+  final String id;
+  final String menuId;
+  final String categoryId;
+  final String name;
+  final String? description;
+  final int amountMinor;
+  final String currency;
+  final bool isAvailable;
+  final String version;
+  final List<CatalogOptionGroup> groups;
+  const AdminMealDetail({required this.id, required this.menuId, required this.categoryId, required this.name, this.description, required this.amountMinor, required this.currency, required this.isAvailable, required this.version, required this.groups});
+  factory AdminMealDetail.fromJson(Map<String, dynamic> json) {
+    return AdminMealDetail(
+      id: json['id'] as String,
+      menuId: json['menuId'] as String,
+      categoryId: json['categoryId'] as String,
+      name: json['name'] as String,
+      description: json['description'] == null ? null : json['description'] as String,
+      amountMinor: json['amountMinor'] as int,
+      currency: json['currency'] as String,
+      isAvailable: json['isAvailable'] as bool,
+      version: json['version'] as String,
+      groups: (json['groups'] as List<dynamic>).map((item) => CatalogOptionGroup.fromJson(item as Map<String, dynamic>)).toList(),
+    );
+  }
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'menuId': menuId,
+    'categoryId': categoryId,
+    'name': name,
+    'description': description == null ? null : description!,
+    'amountMinor': amountMinor,
+    'currency': currency,
+    'isAvailable': isAvailable,
+    'version': version,
+    'groups': groups.map((item) => item.toJson()).toList(),
+  };
+}
+
+
+final class AdminRestaurantPage {
+  final List<AdminRestaurantDirectoryItem> items;
+  final int offset;
+  final bool hasMore;
+  const AdminRestaurantPage({required this.items, required this.offset, required this.hasMore});
+  factory AdminRestaurantPage.fromJson(Map<String, dynamic> json) {
+    return AdminRestaurantPage(
+      items: (json['items'] as List<dynamic>).map((item) => AdminRestaurantDirectoryItem.fromJson(item as Map<String, dynamic>)).toList(),
+      offset: json['offset'] as int,
+      hasMore: json['hasMore'] as bool,
+    );
+  }
+  Map<String, dynamic> toJson() => {
+    'items': items.map((item) => item.toJson()).toList(),
+    'offset': offset,
+    'hasMore': hasMore,
+  };
+}
+
+
+final class AdminCategoryPage {
+  final List<AdminCategory> items;
+  final int offset;
+  final bool hasMore;
+  const AdminCategoryPage({required this.items, required this.offset, required this.hasMore});
+  factory AdminCategoryPage.fromJson(Map<String, dynamic> json) {
+    return AdminCategoryPage(
+      items: (json['items'] as List<dynamic>).map((item) => AdminCategory.fromJson(item as Map<String, dynamic>)).toList(),
+      offset: json['offset'] as int,
+      hasMore: json['hasMore'] as bool,
+    );
+  }
+  Map<String, dynamic> toJson() => {
+    'items': items.map((item) => item.toJson()).toList(),
+    'offset': offset,
+    'hasMore': hasMore,
+  };
+}
+
+
+final class AdminMenuPage {
+  final List<AdminMenu> items;
+  final int offset;
+  final bool hasMore;
+  const AdminMenuPage({required this.items, required this.offset, required this.hasMore});
+  factory AdminMenuPage.fromJson(Map<String, dynamic> json) {
+    return AdminMenuPage(
+      items: (json['items'] as List<dynamic>).map((item) => AdminMenu.fromJson(item as Map<String, dynamic>)).toList(),
+      offset: json['offset'] as int,
+      hasMore: json['hasMore'] as bool,
+    );
+  }
+  Map<String, dynamic> toJson() => {
+    'items': items.map((item) => item.toJson()).toList(),
+    'offset': offset,
+    'hasMore': hasMore,
+  };
+}
+
+
+final class AdminMealPage {
+  final List<AdminMealDirectoryItem> items;
+  final int offset;
+  final bool hasMore;
+  const AdminMealPage({required this.items, required this.offset, required this.hasMore});
+  factory AdminMealPage.fromJson(Map<String, dynamic> json) {
+    return AdminMealPage(
+      items: (json['items'] as List<dynamic>).map((item) => AdminMealDirectoryItem.fromJson(item as Map<String, dynamic>)).toList(),
+      offset: json['offset'] as int,
+      hasMore: json['hasMore'] as bool,
+    );
+  }
+  Map<String, dynamic> toJson() => {
+    'items': items.map((item) => item.toJson()).toList(),
+    'offset': offset,
+    'hasMore': hasMore,
+  };
+}
+
+
 final class ApiResponse {
   final int statusCode;
   final String body;
@@ -1365,5 +1654,93 @@ final class DaqeeqaApiClient {
       throw ApiException(response.statusCode, problem);
     }
     return CustomerMealDetail.fromJson(jsonDecode(response.body) as Map<String, dynamic>);
+  }
+  Future<AdminRestaurantPage> listAdminRestaurants(String accessToken, {String q = '', int offset = 0, int pageSize = 50}) async {
+    final authorized = transport;
+    if (authorized is! ApiAuthorizedTransport) { throw StateError('Transport does not support authenticated requests'); }
+    final response = await authorized.authorizedGet(baseUri.resolve('/api/v1/admin/restaurants').replace(queryParameters: {'q': q.toString(), 'offset': offset.toString(), 'pageSize': pageSize.toString()}), accessToken);
+    if (response.statusCode != 200) {
+      ApiProblem? problem;
+      try { problem = ApiProblem.fromJson(jsonDecode(response.body) as Map<String, dynamic>); } catch (_) { /* Non-contract gateway response. */ }
+      throw ApiException(response.statusCode, problem);
+    }
+    return AdminRestaurantPage.fromJson(jsonDecode(response.body) as Map<String, dynamic>);
+  }
+  Future<AdminCategoryPage> listAdminCategories(String accessToken, {String q = '', int offset = 0, int pageSize = 50}) async {
+    final authorized = transport;
+    if (authorized is! ApiAuthorizedTransport) { throw StateError('Transport does not support authenticated requests'); }
+    final response = await authorized.authorizedGet(baseUri.resolve('/api/v1/admin/categories').replace(queryParameters: {'q': q.toString(), 'offset': offset.toString(), 'pageSize': pageSize.toString()}), accessToken);
+    if (response.statusCode != 200) {
+      ApiProblem? problem;
+      try { problem = ApiProblem.fromJson(jsonDecode(response.body) as Map<String, dynamic>); } catch (_) { /* Non-contract gateway response. */ }
+      throw ApiException(response.statusCode, problem);
+    }
+    return AdminCategoryPage.fromJson(jsonDecode(response.body) as Map<String, dynamic>);
+  }
+  Future<AdminMenuPage> listAdminRestaurantMenus(String accessToken, String id, {String q = '', int offset = 0, int pageSize = 50}) async {
+    final authorized = transport;
+    if (authorized is! ApiAuthorizedTransport) { throw StateError('Transport does not support authenticated requests'); }
+    final response = await authorized.authorizedGet(baseUri.resolve('/api/v1/admin/restaurants/${Uri.encodeComponent(id)}/menus').replace(queryParameters: {'q': q.toString(), 'offset': offset.toString(), 'pageSize': pageSize.toString()}), accessToken);
+    if (response.statusCode != 200) {
+      ApiProblem? problem;
+      try { problem = ApiProblem.fromJson(jsonDecode(response.body) as Map<String, dynamic>); } catch (_) { /* Non-contract gateway response. */ }
+      throw ApiException(response.statusCode, problem);
+    }
+    return AdminMenuPage.fromJson(jsonDecode(response.body) as Map<String, dynamic>);
+  }
+  Future<AdminMealPage> listAdminMeals(String accessToken, {String restaurantId = '', String categoryId = '', String q = '', int offset = 0, int pageSize = 50}) async {
+    final authorized = transport;
+    if (authorized is! ApiAuthorizedTransport) { throw StateError('Transport does not support authenticated requests'); }
+    final response = await authorized.authorizedGet(baseUri.resolve('/api/v1/admin/meals').replace(queryParameters: {'restaurantId': restaurantId.toString(), 'categoryId': categoryId.toString(), 'q': q.toString(), 'offset': offset.toString(), 'pageSize': pageSize.toString()}), accessToken);
+    if (response.statusCode != 200) {
+      ApiProblem? problem;
+      try { problem = ApiProblem.fromJson(jsonDecode(response.body) as Map<String, dynamic>); } catch (_) { /* Non-contract gateway response. */ }
+      throw ApiException(response.statusCode, problem);
+    }
+    return AdminMealPage.fromJson(jsonDecode(response.body) as Map<String, dynamic>);
+  }
+  Future<AdminRestaurantDetail> getAdminRestaurant(String accessToken, String id) async {
+    final authorized = transport;
+    if (authorized is! ApiAuthorizedTransport) { throw StateError('Transport does not support authenticated requests'); }
+    final response = await authorized.authorizedGet(baseUri.resolve('/api/v1/admin/restaurants/${Uri.encodeComponent(id)}'), accessToken);
+    if (response.statusCode != 200) {
+      ApiProblem? problem;
+      try { problem = ApiProblem.fromJson(jsonDecode(response.body) as Map<String, dynamic>); } catch (_) { /* Non-contract gateway response. */ }
+      throw ApiException(response.statusCode, problem);
+    }
+    return AdminRestaurantDetail.fromJson(jsonDecode(response.body) as Map<String, dynamic>);
+  }
+  Future<AdminCategory> getAdminCategory(String accessToken, String id) async {
+    final authorized = transport;
+    if (authorized is! ApiAuthorizedTransport) { throw StateError('Transport does not support authenticated requests'); }
+    final response = await authorized.authorizedGet(baseUri.resolve('/api/v1/admin/categories/${Uri.encodeComponent(id)}'), accessToken);
+    if (response.statusCode != 200) {
+      ApiProblem? problem;
+      try { problem = ApiProblem.fromJson(jsonDecode(response.body) as Map<String, dynamic>); } catch (_) { /* Non-contract gateway response. */ }
+      throw ApiException(response.statusCode, problem);
+    }
+    return AdminCategory.fromJson(jsonDecode(response.body) as Map<String, dynamic>);
+  }
+  Future<AdminMenu> getAdminMenu(String accessToken, String id) async {
+    final authorized = transport;
+    if (authorized is! ApiAuthorizedTransport) { throw StateError('Transport does not support authenticated requests'); }
+    final response = await authorized.authorizedGet(baseUri.resolve('/api/v1/admin/menus/${Uri.encodeComponent(id)}'), accessToken);
+    if (response.statusCode != 200) {
+      ApiProblem? problem;
+      try { problem = ApiProblem.fromJson(jsonDecode(response.body) as Map<String, dynamic>); } catch (_) { /* Non-contract gateway response. */ }
+      throw ApiException(response.statusCode, problem);
+    }
+    return AdminMenu.fromJson(jsonDecode(response.body) as Map<String, dynamic>);
+  }
+  Future<AdminMealDetail> getAdminMeal(String accessToken, String id) async {
+    final authorized = transport;
+    if (authorized is! ApiAuthorizedTransport) { throw StateError('Transport does not support authenticated requests'); }
+    final response = await authorized.authorizedGet(baseUri.resolve('/api/v1/admin/meals/${Uri.encodeComponent(id)}'), accessToken);
+    if (response.statusCode != 200) {
+      ApiProblem? problem;
+      try { problem = ApiProblem.fromJson(jsonDecode(response.body) as Map<String, dynamic>); } catch (_) { /* Non-contract gateway response. */ }
+      throw ApiException(response.statusCode, problem);
+    }
+    return AdminMealDetail.fromJson(jsonDecode(response.body) as Map<String, dynamic>);
   }
 }
