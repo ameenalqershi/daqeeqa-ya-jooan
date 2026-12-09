@@ -98,4 +98,49 @@ public sealed class PostgresAccountAdministrationTests
         var survivorVersion=survivor==adminA?aVersion:bVersion;
         Assert.Equal(AccountOutcome.LastAdministrator,(await Block(survivor,survivor,survivorVersion)).Outcome);
     }
+    [Fact]
+    public async Task ProvisioningRequiresAdministratorAndCourierRemainsPending()
+    {
+        Guid owner, supervisor;
+        await using(var db=Db())
+        {
+            await db.Database.MigrateAsync();
+            owner=(await AddUser(db,"admin","administrator")).Id;
+            supervisor=(await AddUser(db,"admin","supervisor")).Id;
+        }
+        string Phone()=>"+9677"+System.Security.Cryptography.RandomNumberGenerator.GetInt32(100000000).ToString("D8",System.Globalization.CultureInfo.InvariantCulture);
+        var phone=Phone();
+        var fixtureCredential=Guid.NewGuid().ToString("N");
+        try
+        {
+            await using var db=Db();
+            var clock=new Clock();
+            var permissions=new PostgresStaffPermissionService(db);
+            var service=new PostgresStaffProvisioning(db,clock,permissions);
+            Assert.Equal(AccountOutcome.Forbidden,(await service.CreateAsync(supervisor,phone,"Synthetic",null,fixtureCredential,"supervisor",null,"denied",default)).Outcome);
+            var staff=Assert.IsType<ProvisionedAccount>((await service.CreateAsync(owner,phone,"Synthetic",null,fixtureCredential,"supervisor",null,"created",default)).Account);
+            Assert.Equal("supervisor",staff.Role);
+            Assert.Equal("Active",staff.Status);
+            Assert.NotEqual(phone,staff.MaskedPhone);
+            Assert.Equal(AccountOutcome.Conflict,(await service.CreateAsync(owner,phone,"Duplicate",null,fixtureCredential,"accountant",null,"duplicate",default)).Outcome);
+            Assert.True(await permissions.AllowsAsync(staff.Id,StaffPermission.ManageCouriers,default));
+            var changed=Assert.IsType<ProvisionedAccount>((await service.ChangeRoleAsync(owner,staff.Id,"accountant",staff.Version,"changed",default)).Account);
+            Assert.NotEqual(staff.Version,changed.Version);
+            Assert.False(await permissions.AllowsAsync(staff.Id,StaffPermission.ManageCouriers,default));
+            Assert.True(await permissions.AllowsAsync(staff.Id,StaffPermission.ReadFinance,default));
+            Assert.Equal(AccountOutcome.Conflict,(await service.ChangeRoleAsync(owner,staff.Id,"supervisor",staff.Version,"stale",default)).Outcome);
+            var courier=Assert.IsType<ProvisionedAccount>((await service.CreateAsync(owner,Phone(),"Synthetic courier",null,fixtureCredential,"courier","motorcycle","courier-created",default)).Account);
+            Assert.Equal("Pending",courier.Status);
+            Assert.Equal("Pending",(await db.Set<CourierProfile>().SingleAsync(p=>p.UserId==courier.Id)).Status);
+            Assert.Equal(AccountOutcome.Invalid,(await Service(db).SetStatusAsync(owner,courier.Id,"Active",courier.Version,"premature",default)).Outcome);
+            Assert.Equal(3,await db.Set<AuditEntry>().CountAsync(a=>a.ActorId==owner));
+        }
+        finally
+        {
+            // Remove only the temporary administrator membership so the shared
+            // last-administrator test retains its isolated precondition.
+            await using var cleanup=Db();
+            await cleanup.Set<UserRole>().Where(m=>m.UserId==owner).ExecuteDeleteAsync();
+        }
+    }
 }

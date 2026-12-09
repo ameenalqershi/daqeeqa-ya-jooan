@@ -22,3 +22,11 @@ Remaining: staff/customer/courier admin APIs, provisioning and approval, verifie
 - PostgreSQL transaction-level administration lock protects the last active administrator and serializes administrative authorization/count checks. Per-phone and per-user locks coordinate with OTP verification and session issue/refresh. Future role mutations must acquire the same administration lock.
 - 67 local tests passed, Dart analyzer and three consumer probes passed. New dedicated PostgreSQL test verifies masking, permissions, blocked/restored credentials, audit persistence and concurrent administrator blocking. CI pending.
 - Remaining: staff and courier provisioning, role modification, courier approval and document lifecycle, first administrator bootstrap, independent review. No production accounts or credentials created. Offset pagination is an interim bounded contract; no UI design change.
+
+## Increment 3 — internal staff and courier provisioning
+PR #7 merged at 93f483c after all 20 applicable checks succeeded. This follow-up adds internal provisioning and role-change services only; no public HTTP route or client contract is published yet.
+- Administrator authorization is rechecked inside the existing administration transaction lock.
+- New accounts have normalized unique phone numbers, validated names/email, hashed credentials and server-selected role memberships. No conversion of existing customer accounts. Courier accounts and profiles are Pending until a separate approval operation; generic account restoration rejects a non-approved courier.
+- Role replacement uses a whitelist, optimistic concurrency, last-administrator protection, and atomic session/OTP invalidation with an audit event.
+- Local tests cover the role whitelist and vehicle validation; PostgreSQL integration test covers permissions, duplicates, membership replacement, stale versions, pending courier and audit.
+- Remaining: HTTP/OpenAPI/Dart exposure, first administrator provisioning, courier approval/document lifecycle, and independent review. The vehicle field is a bounded provisional value, not a confirmed Figma vehicle catalog. No production account was created.
